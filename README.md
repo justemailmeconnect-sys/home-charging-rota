@@ -4,7 +4,7 @@ A shared dashboard for a seven-car household with two Andersen chargers, two dri
 
 It shows:
 
-- **Charging tonight** – a drawing of each charger. Tap a free one, pick your name and enter your battery level to book it for tonight.
+- **Charging tonight** – a drawing of each charger. Tap a free one, pick your name and enter your battery level to book it for tonight. Underneath, **Booked ahead** lists everyone scheduled for the next two weeks by night. A booking made ahead moves up into tonight's chargers when its night comes.
 - **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
 - **Coming up** – the nights after tonight, each with the same charger pictures. Tap a free charger to book that night. Two weeks show at first; "Show more nights" reaches about two months.

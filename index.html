@@ -145,6 +145,16 @@ button.unit:hover{background:var(--solid)}
 .unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
+/* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
+.ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.ahead h3{font-size:15px}
+.ahead-day{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.ahead-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:6px 10px;border-radius:12px;
+  background:var(--tile);border:1px solid var(--stroke);text-align:left;width:100%}
+button.ahead-row:hover{background:var(--solid)}
+.ahead-row .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.ahead-row .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.ahead-row .where{font-size:12.5px;color:var(--muted);font-weight:600;text-align:right;overflow-wrap:anywhere}
 /* calendar */
 .nights{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:900px){.nights{grid-template-columns:1fr 1fr}}
@@ -242,6 +252,10 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
     <p class="muted small" style="margin:0 0 12px">Tap a free charger to book it for the cheap window, 23:30 to 05:30.</p>
     <div class="units" id="units"></div>
+    <div class="ahead">
+      <h3>Booked ahead</h3>
+      <div id="ahead-list"></div>
+    </div>
   </section>
 
   <section class="glass" id="sec-cars" aria-labelledby="h-cars">
@@ -690,6 +704,28 @@ function renderTonight(){
   const ds = currentNight(), d = parseYmd(ds);
   $('tonight-date').textContent = nice(d) + ' into ' + nice(addDays(d, 1));
   $('units').replaceChildren(...CHARGERS.map(ch => unitTile(ds, ch)));
+  renderAhead();
+}
+const AHEAD_DAYS = 14;
+function renderAhead(){
+  const tonight = currentNight(), last = ymd(addDays(parseYmd(tonight), AHEAD_DAYS));
+  const tomorrow = ymd(addDays(parseYmd(tonight), 1));
+  const list = sessions.filter(s => s.date > tonight && s.date <= last)
+    .sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : CHARGERS.findIndex(c => c.id === a.charger) - CHARGERS.findIndex(c => c.id === b.charger));
+  const box = $('ahead-list'); box.replaceChildren();
+  if (!list.length){ box.append(h('p', {class:'muted small', style:'margin:0', text:'Nobody has booked ahead yet.'})); return; }
+  let day = '';
+  list.forEach(s => {
+    if (s.date !== day){
+      day = s.date;
+      box.append(h('div', {class:'ahead-day', text: day === tomorrow ? 'Tomorrow night' : nice(parseYmd(day))}));
+    }
+    const p = person(s.who), tap = canWrite && amOwner;
+    box.append(h(tap ? 'button' : 'div', {class:'ahead-row', type: tap ? 'button' : null, style:'--who:' + p.color,
+        onclick: tap ? () => openBook(s) : null},
+      h('span', {class:'who'}, h('i'), p.name),
+      h('span', {class:'where', text: charger(s.charger).name + (driveName(s.drive) ? ' \u00b7 ' + driveName(s.drive) : '')})));
+  });
 }
 /* A later night: its date, then the same charger pictures as tonight. */
 function nightCard(ds){
