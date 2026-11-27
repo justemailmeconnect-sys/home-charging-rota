@@ -16,7 +16,7 @@
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
-  --fill-high:var(--emerald); --fill-mid:#e3a80b; --fill-low:var(--crit);
+  --fill-high:#b5d6bf; --fill-high-edge:#5e9a72; --fill-mid:#efd8a2; --fill-mid-edge:#c4973a; --fill-low:#ecb6a6; --fill-low-edge:#bf5d45;
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   color-scheme:light;
@@ -80,13 +80,11 @@ button.car:hover{background:var(--solid)}
 .state{font-size:12.5px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
 .state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
 /* The tile is a beaker: colour fills it from the bottom to the battery level (green, yellow or red by level),
-   with a gently moving wave on top. Kept translucent so the text stays readable over it. */
-.liquid{position:absolute;left:0;right:0;bottom:0;height:var(--fill);background:var(--liq);opacity:.42;z-index:0;pointer-events:none}
-.liquid::before,.liquid::after{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:10px;background:var(--liq);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q15 0 30 5 T60 5 T90 5 T120 5 V10 H0Z'/%3E%3C/svg%3E") 0 100% / 120px 10px repeat-x;
-          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q15 0 30 5 T60 5 T90 5 T120 5 V10 H0Z'/%3E%3C/svg%3E") 0 100% / 120px 10px repeat-x}
-.liquid::after{opacity:.5;height:8px;-webkit-mask-position:60px 100%;mask-position:60px 100%}
-.liquid.full::before,.liquid.full::after{display:none}
+   with a crisp line at the surface. */
+.liquid{position:absolute;left:0;right:0;bottom:0;height:var(--fill);z-index:0;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.18),rgba(255,255,255,0) 60%),var(--liq);
+  border-top:2px solid var(--liq-edge)}
+.liquid.full{border-top:0}
 
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -167,13 +165,7 @@ form{display:flex;flex-direction:column;gap:12px}
 input[type=range]{width:100%;accent-color:var(--ink)}
 .lyrow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lyrow .wide{grid-column:1 / 3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
-@keyframes slosh{to{-webkit-mask-position:120px 100%;mask-position:120px 100%}}
-@keyframes slosh2{to{-webkit-mask-position:-60px 100%;mask-position:-60px 100%}}
-@media (prefers-reduced-motion:no-preference){
-  html{scroll-behavior:smooth}
-  .liquid::before{animation:slosh 3.2s linear infinite}
-  .liquid::after{animation:slosh2 4.6s linear infinite}
-}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 </head>
 <body>
@@ -505,7 +497,7 @@ function liquid(soc){
   if (soc == null) return null;
   const tone = soc > 70 ? 'high' : soc >= LOW ? 'mid' : 'low';
   return h('span', {class:'liquid' + (soc >= 100 ? ' full' : ''), 'aria-hidden':'true',
-    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ')'});
+    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ');--liq-edge:var(--fill-' + tone + '-edge)'});
 }
 function renderCars(){
   const box = $('cars'); box.replaceChildren();
