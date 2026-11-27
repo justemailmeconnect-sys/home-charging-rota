@@ -20,8 +20,10 @@
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
-  --fill-high:#0b6236; --fill-mid:#b0600a; --fill-low:#a11d1d;
-  --fill-high-ink:var(--on-accent); --fill-mid-ink:var(--on-accent); --fill-low-ink:var(--on-accent);
+  /* charge levels in Apple's system colours: green over 70%, orange 30% to 70%, red under 30%.
+     Text over the fill is dark, as on Apple's own green and orange, so it stays readable. */
+  --fill-high:#34c759; --fill-mid:#ff9500; --fill-low:#ff3b30;
+  --fill-high-ink:var(--ink); --fill-mid-ink:var(--ink); --fill-low-ink:var(--ink);
   /* the wall charger drawing: charcoal body, oak front panel, black cable */
   --unit-body:#2e2a27; --unit-body-hi:#4b4541; --unit-face:#cfa173; --unit-face-dk:#a9794d; --unit-grain:rgba(92,56,24,.3);
   --unit-cable:#1e1c1a; --unit-cable-hi:#4a4643; --unit-led-idle:#f6f1e8; --unit-wall:rgba(60,40,20,.28);
