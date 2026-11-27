@@ -15,10 +15,12 @@
    Tuned for iPhone (Safari) and Samsung (Samsung Internet, Chrome): 16px form text so iOS does not zoom,
    hover only where there is a mouse, no tap delay, safe areas, and a solid fallback where blur is missing. */
 :root{
-  --bg:#c9b7a1; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
+  --bg:#d3bea4; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
   --glass:rgba(255,255,255,.36); --tile:rgba(255,255,255,.60); --solid:rgba(255,255,255,.86);
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
+  /* background: late-afternoon light at the top fading to a dusk lilac at the bottom, the evening the rota is for */
+  --sky-top:#eee3d3; --sky-mid:#d3bea4; --sky-low:#b7a39d; --glow-lamp:#fbf3e6; --glow-clay:#c39268; --glow-dusk:#8f7fa6;
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
   /* charge levels in Apple's system colours: green over 70%, orange 30% to 70%, red under 30%.
      Text over the fill is dark, as on Apple's own green and orange, so it stays readable. */
@@ -36,13 +38,16 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
   font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:
-  radial-gradient(60% 42% at 12% 8%, #efe4d5 0, transparent 72%),
-  radial-gradient(48% 36% at 92% 16%, #b98b60 0, transparent 70%),
-  radial-gradient(58% 44% at 74% 78%, #f1e9de 0, transparent 72%),
-  radial-gradient(46% 38% at 6% 88%, #a27c5a 0, transparent 70%),
-  radial-gradient(40% 30% at 50% 45%, #d9c6ae 0, transparent 75%),
-  linear-gradient(160deg,#cdbba5,#b8a38b)}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+body::before{background:
+  radial-gradient(55% 38% at 14% 4%, var(--glow-lamp) 0, transparent 70%),       /* warm light from above */
+  radial-gradient(42% 32% at 96% 30%, var(--glow-clay) 0, transparent 72%),      /* brick and timber off to the side */
+  radial-gradient(70% 45% at 82% 100%, var(--glow-dusk) 0, transparent 70%),     /* dusk settling at the bottom */
+  radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(60,40,24,.22) 100%),/* soft edge shading */
+  linear-gradient(178deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%)}
+/* very fine grain so the frosted glass has texture to blur, like render or tarmac rather than flat paint */
+body::after{opacity:.16;mix-blend-mode:multiply;background-size:180px 180px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 main{max-width:1080px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,calc(env(safe-area-inset-bottom) + 16px)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:30px;line-height:1.1;font-weight:600}
