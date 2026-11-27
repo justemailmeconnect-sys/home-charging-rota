@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Charging Rota</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: frosted glass panels floating over a warm, softly blurred room.
+   One big glass panel per section, more opaque glass tiles inside, dark and white pill
+   buttons, a floating pill nav at the bottom. Single warm theme by choice. */
+:root{
+  --bg:#c9b7a1; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
+  --glass:rgba(255,255,255,.36); --tile:rgba(255,255,255,.60); --solid:rgba(255,255,255,.86);
+  --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
+  --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
+  --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
+  --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
+  --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
+  font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(60% 42% at 12% 8%, #efe4d5 0, transparent 72%),
+  radial-gradient(48% 36% at 92% 16%, #b98b60 0, transparent 70%),
+  radial-gradient(58% 44% at 74% 78%, #f1e9de 0, transparent 72%),
+  radial-gradient(46% 38% at 6% 88%, #a27c5a 0, transparent 70%),
+  radial-gradient(40% 30% at 50% 45%, #d9c6ae 0, transparent 75%),
+  linear-gradient(160deg,#cdbba5,#b8a38b)}
+main{max-width:1080px;margin:0 auto;padding:16px 16px 110px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:30px;line-height:1.1;font-weight:600}
+h2{font-size:18px;font-weight:700}
+h3{font-size:18px;line-height:1.15;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+.glass{background:var(--glass);border:1px solid var(--stroke);border-radius:26px;
+  -webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);
+  box-shadow:0 10px 40px rgba(60,40,20,.14), inset 0 1px 0 rgba(255,255,255,.5)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px}
+.topbar .brand{display:flex;align-items:center;gap:10px;min-width:0}
+.topbar .orb{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 30% 30%,#7fe3c4,#0f9d77 60%,#0a5c47)}
+header{display:flex;flex-direction:column;gap:12px}
+.hello{padding:4px 6px 0;display:flex;flex-direction:column;gap:10px}
+.summary{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  background:var(--tile);border:1px solid var(--stroke);font-size:13px;font-weight:600}
+.pill.warn{background:rgba(255,236,214,.86);color:var(--warn)}
+.pill.good{background:rgba(214,246,234,.86);color:var(--good)}
+.banner{padding:10px 14px;border-radius:16px;border:1px solid var(--stroke);background:var(--solid);font-size:13.5px;font-weight:500;margin:0}
+.banner[hidden]{display:none}
+
+section.glass{padding:16px;scroll-margin-top:12px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+
+/* batteries */
+.cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
+.car{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:20px;
+  background:var(--tile);border:1px solid var(--stroke);position:relative;overflow:hidden;min-width:0;
+  box-shadow:0 4px 16px rgba(60,40,20,.08)}
+.car::before{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--who);
+  box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+button.car:hover{background:var(--solid)}
+.car .name{font-size:16px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;padding-right:22px}
+.car .soc{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.car .soc span{font-size:17px;font-weight:600;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--lvl)}
+.state{font-size:12.5px;font-weight:700}
+.state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
+.car.pw{background:linear-gradient(135deg,#14b088 0%,#0b7a5d 62%,#0a5f4a 100%);color:#fff;border-color:rgba(255,255,255,.35)}
+button.car.pw:hover{background:linear-gradient(135deg,#17bd92 0%,#0c8565 62%,#0a6650 100%)}
+.car.pw::before{display:none}
+.car.pw .muted,.car.pw .soc span{color:rgba(255,255,255,.86)}
+.car.pw .bar{background:rgba(255,255,255,.3)} .car.pw .bar i{background:#fff}
+
+/* buttons */
+.nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.btn{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--solid);font-weight:600;font-size:13.5px;min-height:38px}
+.btn:hover{background:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{background:#34302b}
+.btn.danger{color:var(--crit)}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* driveway */
+.drives{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.drive{background:var(--tile);border:1px solid var(--stroke);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.drive h3{font-size:16px;overflow-wrap:anywhere}
+.end{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);text-align:center;font-weight:700}
+.space{min-height:78px;width:100%;border-radius:16px;border:1.5px dashed rgba(45,34,24,.38);background:rgba(255,255,255,.28);padding:9px 11px;
+  text-align:left;display:flex;flex-direction:column;gap:2px;justify-content:center;min-width:0}
+button.space:hover{background:rgba(255,255,255,.6)}
+.space.taken{border:1px solid rgba(255,255,255,.4);background:var(--who);color:#fff;box-shadow:0 6px 16px rgba(40,25,10,.2)}
+button.space.taken:hover{background:var(--who);filter:brightness(1.08)}
+.space .pname{font-size:17px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.space .meta{font-size:12.5px;font-weight:600}
+.space .flag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:#fff;color:#a3161c;
+  border-radius:999px;padding:1px 8px;align-self:flex-start;margin-top:3px}
+.space.blocked{outline:3px solid var(--crit);outline-offset:1px}
+
+/* calendar */
+.nights{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:900px){.nights{grid-template-columns:1fr 1fr}}
+.night{background:var(--tile);border:1px solid var(--stroke);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.night.tonight{background:var(--solid);box-shadow:0 0 0 2px var(--ink)}
+.night-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lane{display:grid;grid-template-columns:78px minmax(0,1fr) 38px;column-gap:8px;row-gap:6px;align-items:center}
+.lane .label{font-weight:700;font-size:13px;line-height:1.2}
+.lane .label small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+.track{position:relative;height:26px;border-radius:13px;background:var(--track);overflow:hidden}
+.track .cheap{position:absolute;top:0;bottom:0;background:var(--night)}
+.track .seg{position:absolute;top:3px;bottom:3px;border-radius:10px;background:var(--who);color:#fff;
+  font-size:11px;font-weight:700;display:grid;place-items:center;overflow:hidden;min-width:3px}
+.track .now{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.add{width:38px;height:38px;border-radius:50%;border:1px solid var(--stroke);background:var(--accent);font-size:20px;line-height:1;color:#fff}
+.add:hover{background:#34302b}
+.slots{grid-column:2 / 4;display:flex;flex-wrap:wrap;gap:6px;min-height:20px}
+.slot{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 9px;border-radius:999px;
+  border:1px solid var(--stroke);background:var(--solid);font-size:13px;text-align:left;flex-wrap:wrap}
+button.slot:hover{background:#fff}
+.slot .dot{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.slot b{font-weight:700}
+.axis{position:relative;height:14px;font-size:10.5px;color:var(--muted);font-weight:600}
+.axis span{position:absolute;top:0;transform:translateX(-50%)}
+.axis span:first-child{transform:none}
+.axis span:last-child{transform:translateX(-100%)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);align-items:center;font-weight:500}
+.key i{display:inline-block;width:18px;height:10px;border-radius:5px;background:var(--night);border:1px solid var(--line);vertical-align:middle;margin-right:5px}
+
+/* floating pill nav */
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:999px;z-index:5;
+  max-width:calc(100% - 24px)}
+.dock button{border:0;background:transparent;padding:9px 14px;border-radius:999px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.dock button[aria-current="true"]{background:#fff;box-shadow:0 2px 10px rgba(60,40,20,.18)}
+
+/* dialogs */
+dialog{border:1px solid var(--stroke);border-radius:26px;background:rgba(250,245,238,.94);color:var(--ink);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 24px 70px rgba(40,25,10,.35);
+  padding:20px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px)}
+dialog::backdrop{background:rgba(40,28,18,.45)}
+form{display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;min-width:0}
+.field input,.field select{padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;min-height:42px;width:100%;font-weight:500}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets .btn{font-size:12.5px;padding:6px 11px;min-height:32px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}
+.actions .spacer{flex:1}
+.err{color:var(--crit);font-size:13.5px;margin:0;font-weight:600}
+.err:empty{display:none}
+.socrow{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--ink)}
+.lyrow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.lyrow .wide{grid-column:1 / 3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s} html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="glass topbar">
+      <span class="brand"><span class="orb" aria-hidden="true"></span><span>Home Charging Rota</span></span>
+      <span class="muted" id="top-date"></span>
+    </div>
+    <div class="hello">
+      <h1 id="greeting">Good evening</h1>
+      <div class="summary" id="summary"></div>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="banner" id="note" role="status" style="border-color:var(--accent)" hidden></div>
+  </header>
+
+  <section class="glass" id="sec-cars" aria-labelledby="h-cars">
+    <div class="sec-head">
+      <h2 id="h-cars">Batteries</h2>
+      <span class="muted small" id="cars-hint">Tap a tile to update its level</span>
+    </div>
+    <div class="cars" id="cars"></div>
+  </section>
+
+  <section class="glass" id="sec-drive" aria-labelledby="h-drive">
+    <div class="sec-head">
+      <h2 id="h-drive">Driveway</h2>
+      <button class="btn" id="edit-layout" type="button">Edit layout</button>
+    </div>
+    <div class="summary" id="drive-summary" style="margin-bottom:10px"></div>
+    <p class="banner" id="layout-note" hidden>This is an example layout. Use Edit layout to set your real driveways and how many cars deep each one is.</p>
+    <div class="drives" id="drives" style="margin-top:10px"></div>
+    <p class="muted small" id="away" style="margin:10px 0 0"></p>
+  </section>
+
+  <section class="glass" id="sec-cal" aria-labelledby="h-cal">
+    <div class="sec-head">
+      <h2 id="h-cal">Who is charging</h2>
+      <div class="nav">
+        <button class="btn" id="prev" type="button">Earlier</button>
+        <button class="btn" id="today" type="button">Tonight</button>
+        <button class="btn" id="next" type="button">Later</button>
+      </div>
+    </div>
+    <div class="key" style="margin-bottom:12px">
+      <span><i></i>Cheap rate 23:30 to 05:30</span>
+      <span>Each lane runs midday to midday</span>
+      <span id="range"></span>
+    </div>
+    <div class="nights" id="nights"></div>
+  </section>
+</main>
+<nav class="glass dock" aria-label="Sections">
+  <button type="button" data-go="sec-cars" aria-current="true">Batteries</button>
+  <button type="button" data-go="sec-drive">Driveway</button>
+  <button type="button" data-go="sec-cal">Calendar</button>
+</nav>
+
+<dialog id="dlg-book" aria-labelledby="bk-title">
+  <form id="form-book">
+    <h3 id="bk-title">Book a charger</h3>
+    <label class="field">Who
+      <select id="bk-who"></select>
+    </label>
+    <label class="field">Charger
+      <select id="bk-charger"></select>
+    </label>
+    <label class="field">Night of
+      <input type="date" id="bk-night" required>
+      <span class="muted small">A night runs midday to midday, so 02:00 belongs to the evening before.</span>
+    </label>
+    <div class="presets" id="bk-presets">
+      <button class="btn" type="button" data-s="23:30" data-e="05:30">Whole cheap window</button>
+      <button class="btn" type="button" data-s="23:30" data-e="02:30">First half</button>
+      <button class="btn" type="button" data-s="02:30" data-e="05:30">Second half</button>
+    </div>
+    <div class="row">
+      <label class="field">Start
+        <input type="time" id="bk-start" required>
+      </label>
+      <label class="field">Finish
+        <input type="time" id="bk-end" required>
+      </label>
+    </div>
+    <p class="muted small" id="bk-energy"></p>
+    <p class="err" id="bk-err" role="alert"></p>
+    <div class="actions">
+      <button class="btn danger" type="button" id="bk-delete">Remove booking</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="bk-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="bk-save">Save booking</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-park" aria-labelledby="pk-title">
+  <form id="form-park">
+    <h3 id="pk-title">Park here</h3>
+    <p class="muted small" id="pk-where" style="margin:0"></p>
+    <label class="field">Who is parking here
+      <select id="pk-who"></select>
+    </label>
+    <label class="field">Leaving at (optional)
+      <input type="time" id="pk-leave">
+      <span class="muted small">The next time the car needs to get out. Leave blank if it is staying put.</span>
+    </label>
+    <p class="err" id="pk-err" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="pk-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="pk-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-layout" aria-labelledby="ly-title">
+  <form id="form-layout">
+    <h3 id="ly-title">Driveway layout</h3>
+    <p class="muted small" style="margin:0">One row per driveway or parking strip. Spaces count from the road towards the house.</p>
+    <div id="ly-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button class="btn" type="button" id="ly-add">Add a driveway</button>
+    <p class="err" id="ly-err" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="ly-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="ly-save">Save layout</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-soc" aria-labelledby="soc-title">
+  <form id="form-soc">
+    <h3 id="soc-title">Battery level</h3>
+    <p class="muted small" id="soc-car" style="margin:0"></p>
+    <div class="socrow">
+      <input type="range" id="soc-range" min="0" max="100" step="1" aria-label="Battery percent slider">
+      <label class="field"><span class="small">Percent</span>
+        <input type="number" id="soc-num" min="0" max="100" step="1" inputmode="numeric" required>
+      </label>
+    </div>
+    <p class="err" id="soc-err" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="soc-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="soc-save">Save level</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const PEOPLE = [
+  {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6'},
+  {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c'},
+  {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d'},
+  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed'},
+  {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d'},
+  {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207'},
+  {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82'}
+];
+const CHARGERS = [
+  {id:'andersen-1', name:'Andersen 1', kw:11},
+  {id:'andersen-2', name:'Andersen 2', kw:11}
+];
+const POWERWALL_KWH = 26.6;
+const CHEAP = ['23:30','05:30'];
+const LOW = 30;
+const person = id => PEOPLE.find(p => p.id === id);
+const charger = id => CHARGERS.find(c => c.id === id);
+
+/* ---------- time helpers: a "night" runs midday to midday ---------- */
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+const parseYmd = s => { const a = s.split('-').map(Number); return new Date(a[0], a[1]-1, a[2]); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const off = t => { const a = t.split(':').map(Number); return ((a[0]*60 + a[1] - 720) + 1440) % 1440; };
+function span(start, end){ const a = off(start); let b = off(end); if (b === 0) b = 1440; return [a,b]; }
+function currentNight(now){ return ymd(new Date((now||new Date()).getTime() - 12*3600e3)); }
+function nowOff(now){ const n = now || new Date(); return ((n.getHours()*60 + n.getMinutes() - 720) + 1440) % 1440; }
+function overlaps(a, b){ return a[0] < b[1] && b[0] < a[1]; }
+const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const nice = d => DAY[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
+function ago(iso){
+  const t = Date.parse(iso); if (isNaN(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t)/60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const h = Math.round(m/60);
+  if (h < 24) return h + ' h ago';
+  const d = Math.round(h/24);
+  return d + (d === 1 ? ' day ago' : ' days ago');
+}
+function energy(start, end, kw){
+  const s = span(start, end); const hrs = (s[1]-s[0])/60;
+  if (hrs <= 0) return '';
+  const h = Math.round(hrs*10)/10;
+  return h + ' h, up to ' + Math.round(hrs*kw) + ' kWh';
+}
+
+/* ---------- state ---------- */
+let cars = {};         // id -> {soc, updatedAt}
+let powerwall = null;  // {soc, updatedAt}
+let sessions = [];     // {id, who, charger, date, start, end}
+let layoutDoc = null;   // {drives:[{id,name,spaces,charger}]}
+let parking = {};       // person id -> {drive, slot, leave, updatedAt}
+let parkAt = null;      // {drive, slot}
+let lyDraft = [];
+const DEFAULT_LAYOUT = [
+  {id:'d1', name:'Driveway 1', spaces:2, charger:'andersen-1'},
+  {id:'d2', name:'Driveway 2', spaces:2, charger:'andersen-2'}
+];
+function validDrives(doc){
+  if (!doc || !Array.isArray(doc.drives)) return null;
+  const out = [];
+  doc.drives.slice(0, 6).forEach(d => {
+    if (!d || !/^[a-z0-9-]{1,24}$/.test(d.id || '') || typeof d.name !== 'string') return;
+    const n = Math.round(Number(d.spaces)); if (!(n >= 1 && n <= 4)) return;
+    out.push({id:d.id, name:d.name.slice(0, 30) || 'Driveway', spaces:n, charger: charger(d.charger) ? d.charger : ''});
+  });
+  return out.length ? out : null;
+}
+function drives(){ return validDrives(layoutDoc) || DEFAULT_LAYOUT; }
+function occupant(driveId, slot){
+  return PEOPLE.find(p => { const r = parking[p.id]; return r && r.drive === driveId && r.slot === slot; }) || null;
+}
+/* The cable reaches the garage-end space and the one behind it. */
+function chargeable(d, slot){ return !!d.charger && slot < d.spaces && slot >= Math.max(0, d.spaces - 2); }
+let noteTimer = null;
+function note(text){
+  const el = $('note'); el.textContent = text; el.hidden = !text;
+  clearTimeout(noteTimer); if (text) noteTimer = setTimeout(() => { el.hidden = true; }, 12000);
+}
+async function autoPark(who, chargerId){
+  const d = drives().find(x => x.charger === chargerId); if (!d) return '';
+  const cur = parking[who];
+  if (cur && cur.drive === d.id && chargeable(d, cur.slot)) return '';
+  for (let slot = d.spaces - 1; slot >= Math.max(0, d.spaces - 2); slot--){
+    if (!occupant(d.id, slot)){
+      await db.doc('parking/' + who).set({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:new Date().toISOString()});
+      return person(who).name + ' is now in a charging space on ' + d.name + '. Set a leaving time there if needed.';
+    }
+  }
+  return 'Booked, but both charging spaces on ' + d.name + ' are taken. Sort out the spaces in the Driveway section.';
+}
+function nextOccurrence(hhmm, afterMs){
+  const a = hhmm.split(':').map(Number), d = new Date(afterMs);
+  d.setHours(a[0], a[1], 0, 0);
+  if (d.getTime() <= afterMs) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function leaveTs(rec){
+  if (!rec || !/^\d{2}:\d{2}$/.test(rec.leave || '')) return null;
+  const t = Date.parse(rec.updatedAt); if (isNaN(t)) return null;
+  return nextOccurrence(rec.leave, t);
+}
+function leaveLabel(rec, now){
+  const ts = leaveTs(rec); if (ts == null) return '';
+  if (ts < now) return rec.leave + ' has passed';
+  return 'Leaves ' + rec.leave + (new Date(ts).getDate() !== new Date(now).getDate() ? ' tomorrow' : '');
+}
+/* A car is blocked when someone nearer the road leaves later, or has no time set. */
+function blockers(list){   // list: [{name, slot, ts}] for one driveway; ts null = unknown
+  const out = [];
+  list.forEach(a => {
+    if (a.ts == null) return;
+    list.forEach(b => {
+      if (b.slot < a.slot && (b.ts == null || b.ts > a.ts)) out.push({car:a, by:b});
+    });
+  });
+  return out;
+}
+let weekOffset = 0;
+let canWrite = false;
+let db = null;
+let editing = null;    // session id being edited
+let socFor = null;
+
+function validSession(id, d){
+  if (!d || !person(d.who) || !charger(d.charger)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return null;
+  if (!/^\d{2}:\d{2}$/.test(d.start || '') || !/^\d{2}:\d{2}$/.test(d.end || '')) return null;
+  const s = span(d.start, d.end); if (s[1] <= s[0]) return null;
+  return {id:id, who:d.who, charger:d.charger, date:d.date, start:d.start, end:d.end};
+}
+
+/* ---------- tiny DOM helper (text only, never markup) ---------- */
+function h(tag, attrs){
+  const el = document.createElement(tag);
+  for (const k in (attrs||{})){
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'style') el.setAttribute('style', v);
+    else if (k.slice(0,2) === 'on') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (let i = 2; i < arguments.length; i++){
+    const c = arguments[i]; if (c == null || c === false) continue;
+    el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+const $ = id => document.getElementById(id);
+
+/* ---------- render ---------- */
+function tonightFor(pid){
+  const night = currentNight();
+  return sessions.filter(s => s.date === night && s.who === pid)
+                 .sort((a,b) => off(a.start) - off(b.start));
+}
+function renderSummary(){
+  const box = $('summary'); box.replaceChildren();
+  const hr = new Date().getHours();
+  $('greeting').textContent = hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  $('top-date').textContent = nice(new Date());
+  const night = currentNight(), n = nowOff();
+  const tonight = sessions.filter(s => s.date === night);
+  const used = new Set(tonight.map(s => s.charger)).size;
+  const live = tonight.filter(s => { const sp = span(s.start, s.end); return sp[0] <= n && n < sp[1]; });
+  box.append(h('span', {class:'pill', text: used + ' of ' + CHARGERS.length + ' chargers booked tonight'}));
+  if (live.length) box.append(h('span', {class:'pill good', text: 'Charging now: ' + live.map(s => person(s.who).name).join(', ')}));
+  const low = PEOPLE.filter(p => cars[p.id] && typeof cars[p.id].soc === 'number' && cars[p.id].soc < LOW && !tonightFor(p.id).length);
+  if (low.length) box.append(h('span', {class:'pill warn', text: 'Low with no slot tonight: ' + low.map(p => p.name).join(', ')}));
+}
+function renderCars(){
+  const box = $('cars'); box.replaceChildren();
+  const n = nowOff();
+  {
+    const c = powerwall;
+    const known = c && typeof c.soc === 'number' && c.soc >= 0 && c.soc <= 100;
+    const soc = known ? Math.round(c.soc) : null;
+    const lvl = !known ? 'var(--track)' : soc < 20 ? 'var(--crit)' : soc < 40 ? 'var(--warn)' : 'var(--good)';
+    box.append(h(canWrite ? 'button' : 'div', {class:'car pw', type: canWrite ? 'button' : null, style:'--who:var(--accent)',
+        'aria-label': 'Powerwall, ' + (known ? soc + ' percent' : 'level not set'),
+        onclick: canWrite ? () => openSoc('powerwall') : null},
+      h('span', {class:'name', text:'Powerwall'}),
+      h('span', {class:'muted small', text:'Home battery, ' + POWERWALL_KWH + ' kWh'}),
+      known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'\u2013'}),
+      h('span', {class:'bar'}, h('i', {style:'width:' + (known ? soc : 0) + '%;--lvl:' + lvl})),
+      h('span', {class:'state muted', text: known ? 'About ' + (Math.round(soc*POWERWALL_KWH)/100).toFixed(1) + ' kWh stored' : 'Level not set'}),
+      h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : '')})));
+  }
+  PEOPLE.forEach(p => {
+    const c = cars[p.id];
+    const known = c && typeof c.soc === 'number' && c.soc >= 0 && c.soc <= 100;
+    const soc = known ? Math.round(c.soc) : null;
+    const mine = tonightFor(p.id);
+    const live = mine.find(s => { const sp = span(s.start, s.end); return sp[0] <= n && n < sp[1]; });
+    const next = mine.find(s => off(s.start) > n);
+    let state, cls;
+    if (live){ state = 'Charging on ' + charger(live.charger).name + ' until ' + live.end; cls = 'charging'; }
+    else if (next){ state = 'Booked ' + next.start + ' on ' + charger(next.charger).name; cls = 'booked'; }
+    else if (known && soc < LOW){ state = 'Low, no slot tonight'; cls = 'low'; }
+    else { state = 'No slot tonight'; cls = 'muted'; }
+    const lvl = !known ? 'var(--track)' : soc < 20 ? 'var(--crit)' : soc < 40 ? 'var(--warn)' : 'var(--good)';
+    const tile = h(canWrite ? 'button' : 'div', {class:'car', type: canWrite ? 'button' : null, style:'--who:' + p.color,
+        'aria-label': p.name + ', ' + p.car + ', ' + (known ? soc + ' percent' : 'level not set'),
+        onclick: canWrite ? () => openSoc(p.id) : null},
+      h('span', {class:'name', text:p.name}),
+      h('span', {class:'muted small', text:p.car}),
+      known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'–'}),
+      h('span', {class:'bar'}, h('i', {style:'width:' + (known ? soc : 0) + '%;--lvl:' + lvl})),
+      h('span', {class:'state ' + cls, text:state}),
+      h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : 'Level not set')})
+    );
+    box.append(tile);
+  });
+}
+function renderNights(){
+  const box = $('nights'); box.replaceChildren();
+  const tonight = currentNight();
+  const first = addDays(parseYmd(tonight), weekOffset*7);
+  $('range').textContent = nice(first) + ' to ' + nice(addDays(first, 6));
+  $('prev').disabled = weekOffset <= -2;
+  const cheap = span(CHEAP[0], CHEAP[1]);
+  const n = nowOff();
+  for (let i = 0; i < 7; i++){
+    const d = addDays(first, i), ds = ymd(d);
+    const isTonight = ds === tonight;
+    const title = isTonight ? 'Tonight' : ds === ymd(addDays(parseYmd(tonight), 1)) ? 'Tomorrow night' : nice(d);
+    const card = h('article', {class:'night' + (isTonight ? ' tonight' : '')},
+      h('div', {class:'night-head'},
+        h('h3', {text:title}),
+        h('span', {class:'muted small', text: nice(d) + ' into ' + nice(addDays(d,1))})));
+    const axis = h('div', {class:'lane'}, h('span'),
+      h('div', {class:'axis'},
+        h('span', {style:'left:0', text:'12'}), h('span', {style:'left:25%', text:'18'}),
+        h('span', {style:'left:50%', text:'00'}), h('span', {style:'left:75%', text:'06'}),
+        h('span', {style:'left:100%', text:'12'})), h('span'));
+    card.append(axis);
+    CHARGERS.forEach(ch => {
+      const list = sessions.filter(s => s.date === ds && s.charger === ch.id)
+                           .sort((a,b) => off(a.start) - off(b.start));
+      const track = h('div', {class:'track', role:'img',
+        'aria-label': ch.name + ': ' + (list.length ? list.map(s => person(s.who).name + ' ' + s.start + ' to ' + s.end).join(', ') : 'free')},
+        h('div', {class:'cheap', style:'left:' + (cheap[0]/14.4) + '%;width:' + ((cheap[1]-cheap[0])/14.4) + '%'}));
+      list.forEach(s => {
+        const sp = span(s.start, s.end), w = (sp[1]-sp[0])/14.4, p = person(s.who);
+        track.append(h('div', {class:'seg', style:'left:' + (sp[0]/14.4) + '%;width:' + w + '%;--who:' + p.color, text: w >= 7 ? p.short : ''}));
+      });
+      if (isTonight) track.append(h('div', {class:'now', style:'left:' + (n/14.4) + '%'}));
+      const slots = h('div', {class:'slots'});
+      if (!list.length) slots.append(h('span', {class:'muted small', text:'Free'}));
+      list.forEach(s => {
+        const p = person(s.who);
+        slots.append(h(canWrite ? 'button' : 'span', {class:'slot', type: canWrite ? 'button' : null, style:'--who:' + p.color,
+            onclick: canWrite ? () => openBook(s) : null},
+          h('span', {class:'dot'}), h('b', {text:p.name}),
+          h('span', {text: s.start + ' to ' + s.end}),
+          h('span', {class:'muted small', text: energy(s.start, s.end, ch.kw)})));
+      });
+      card.append(h('div', {class:'lane'},
+        h('div', {class:'label'}, ch.name, h('small', {text: ch.kw + ' kW'})),
+        track,
+        canWrite ? h('button', {class:'add', type:'button', 'aria-label':'Book ' + ch.name + ' for ' + nice(d) + ' night', text:'+',
+          onclick: () => openBook(null, ds, ch.id)}) : h('span'),
+        h('span'), slots));
+    });
+    box.append(card);
+  }
+}
+function renderDrive(){
+  const box = $('drives'); box.replaceChildren();
+  const sum = $('drive-summary'); sum.replaceChildren();
+  const now = Date.now(), ds = drives();
+  $('layout-note').hidden = !!validDrives(layoutDoc);
+  $('edit-layout').hidden = !canWrite;
+  const placed = new Set(), order = [], clashes = [];
+  ds.forEach(d => {
+    const col = h('div', {class:'drive'},
+      h('h3', {text:d.name}),
+      h('span', {class:'muted small', text: d.charger ? charger(d.charger).name + ' charger' : 'No charger'}),
+      h('div', {class:'end', text: d.charger ? 'Garage and charger' : 'Garage'}));
+    const here = [];
+    for (let slot = 0; slot < d.spaces; slot++){
+      const p = occupant(d.id, slot);
+      if (p){ placed.add(p.id); const ts = leaveTs(parking[p.id]); here.push({id:p.id, name:p.name, slot:slot, ts: (ts != null && ts >= now) ? ts : null}); }
+    }
+    const blocked = blockers(here);
+    blocked.forEach(b => clashes.push(b.car.name + ' is behind ' + b.by.name + ' on ' + d.name +
+      (b.by.ts == null ? ', who has no leaving time' : ', who leaves later')));
+    here.forEach(c => { if (c.ts != null) order.push({name:c.name, ts:c.ts, t:parking[c.id].leave}); });
+    for (let slot = d.spaces - 1; slot >= 0; slot--){
+      const p = occupant(d.id, slot);
+      const isBlocked = p && blocked.some(b => b.car.id === p.id);
+      const attrs = {class:'space' + (p ? ' taken' : '') + (isBlocked ? ' blocked' : ''), type: canWrite ? 'button' : null,
+        style: p ? '--who:' + p.color : null, onclick: canWrite ? () => openPark(d, slot) : null,
+        'aria-label': d.name + ', space ' + (slot + 1) + ' from the road, ' + (p ? p.name : 'free')};
+      const el = h(canWrite ? 'button' : 'div', attrs);
+      if (p){
+        const c = cars[p.id], soc = (c && typeof c.soc === 'number') ? Math.round(c.soc) + '%' : '';
+        const lv = leaveLabel(parking[p.id], now);
+        el.append(h('span', {class:'pname', text:p.name}),
+          h('span', {class:'meta', text: [soc, lv || 'No leaving time'].filter(Boolean).join(' \u00b7 ')}));
+        if (chargeable(d, slot)) el.append(h('span', {class:'small', text:'Charging space'}));
+        if (isBlocked) el.append(h('span', {class:'flag', text:'Blocked in'}));
+      } else {
+        el.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
+        if (canWrite) el.append(h('span', {class:'muted small', text:'Tap to park here'}));
+      }
+      col.append(el);
+    }
+    col.append(h('div', {class:'end', text:'Road'}));
+    box.append(col);
+  });
+  const night = currentNight(), nOff = nowOff(), warned = new Set();
+  sessions.forEach(s => {
+    if (s.date !== night || span(s.start, s.end)[1] <= nOff || warned.has(s.who)) return;
+    const d = ds.find(x => x.charger === s.charger); if (!d) return;
+    const r = parking[s.who];
+    if (!(r && r.drive === d.id && chargeable(d, r.slot))){
+      warned.add(s.who);
+      clashes.push(person(s.who).name + ' has ' + charger(s.charger).name + ' tonight but is not in a charging space on ' + d.name);
+    }
+  });
+  order.sort((a,b) => a.ts - b.ts);
+  if (order.length) sum.append(h('span', {class:'pill', text:'Leaving order: ' + order.map(o => o.name + ' ' + o.t).join(', ')}));
+  clashes.forEach(t => sum.append(h('span', {class:'pill warn', text:t})));
+  if (!order.length && !clashes.length) sum.append(h('span', {class:'pill', text: placed.size ? placed.size + ' cars on the drive' : 'Nobody has picked a space yet'}));
+  const away = PEOPLE.filter(p => !placed.has(p.id)).map(p => p.name);
+  $('away').textContent = away.length ? 'Not on the drive: ' + away.join(', ') : 'Everyone is on the drive.';
+}
+function render(){
+  renderDrive();
+  $('cars-hint').hidden = !canWrite;
+  renderSummary(); renderCars(); renderNights();
+}
+function banner(text){ const b = $('banner'); b.textContent = text || ''; b.hidden = !text; }
+
+/* ---------- booking dialog ---------- */
+function fillSelects(){
+  PEOPLE.forEach(p => $('bk-who').append(h('option', {value:p.id, text:p.name + ' · ' + p.car})));
+  CHARGERS.forEach(c => $('bk-charger').append(h('option', {value:c.id, text:c.name + ' · ' + c.kw + ' kW'})));
+}
+function showEnergy(){
+  const s = $('bk-start').value, e = $('bk-end').value, c = charger($('bk-charger').value);
+  $('bk-energy').textContent = (s && e && c) ? energy(s, e, c.kw) : '';
+}
+function openBook(s, date, chargerId){
+  editing = s ? s.id : null;
+  $('bk-title').textContent = s ? 'Change booking' : 'Book a charger';
+  $('bk-who').value = s ? s.who : PEOPLE[0].id;
+  $('bk-charger').value = s ? s.charger : chargerId;
+  $('bk-night').value = s ? s.date : date;
+  $('bk-start').value = s ? s.start : CHEAP[0];
+  $('bk-end').value = s ? s.end : CHEAP[1];
+  $('bk-delete').hidden = !s;
+  $('bk-err').textContent = '';
+  showEnergy();
+  $('dlg-book').showModal();
+}
+function saveError(e){
+  return (e && e.code === 'invalid_argument')
+    ? 'You do not have permission to change the rota. Ask the owner for Contributor access.'
+    : 'That did not save. Check your connection and try again.';
+}
+async function submitBook(ev){
+  ev.preventDefault();
+  const err = $('bk-err'); err.textContent = '';
+  const rec = {who:$('bk-who').value, charger:$('bk-charger').value, date:$('bk-night').value,
+               start:$('bk-start').value, end:$('bk-end').value};
+  if (!rec.date || !rec.start || !rec.end){ err.textContent = 'Fill in the night, start and finish.'; return; }
+  const sp = span(rec.start, rec.end);
+  if (sp[1] <= sp[0]){ err.textContent = 'A booking cannot run past midday. Split it into two bookings, one each side of midday.'; return; }
+  const clash = sessions.find(o => o.id !== editing && o.date === rec.date && o.charger === rec.charger && overlaps(sp, span(o.start, o.end)));
+  if (clash){
+    err.textContent = charger(rec.charger).name + ' is already booked by ' + person(clash.who).name + ' from ' + clash.start + ' to ' + clash.end + ' that night. Pick another time or charger.';
+    return;
+  }
+  const dbl = sessions.find(o => o.id !== editing && o.date === rec.date && o.who === rec.who && o.charger !== rec.charger && overlaps(sp, span(o.start, o.end)));
+  if (dbl){
+    err.textContent = person(rec.who).name + ' is already on ' + charger(dbl.charger).name + ' from ' + dbl.start + ' to ' + dbl.end + '. One car cannot use two chargers at once.';
+    return;
+  }
+  rec.updatedAt = new Date().toISOString();
+  $('bk-save').disabled = true;
+  try {
+    const col = db.collection('sessions');
+    await (editing ? col.doc(editing) : col.doc()).set(rec);
+    $('dlg-book').close();
+    if (rec.date === currentNight()){
+      try { note(await autoPark(rec.who, rec.charger)); } catch (e2) { note('Booked, but the driveway space did not update. Pick it by hand.'); }
+    }
+  } catch (e) { err.textContent = saveError(e); }
+  $('bk-save').disabled = false;
+}
+async function deleteBook(){
+  if (!editing) return;
+  $('bk-delete').disabled = true;
+  try { await db.collection('sessions').doc(editing).delete(); $('dlg-book').close(); }
+  catch (e) { $('bk-err').textContent = saveError(e); }
+  $('bk-delete').disabled = false;
+}
+
+/* ---------- parking dialog ---------- */
+function openPark(d, slot){
+  parkAt = {drive:d.id, slot:slot};
+  const cur = occupant(d.id, slot);
+  const pos = slot === 0 ? 'nearest the road' : slot === d.spaces - 1 ? 'nearest the house' : 'in the middle';
+  $('pk-where').textContent = d.name + ', space ' + (slot + 1) + ' of ' + d.spaces + ', ' + pos;
+  const sel = $('pk-who'); sel.replaceChildren();
+  PEOPLE.forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car})));
+  if (cur) sel.append(h('option', {value:'', text:'Nobody (empty this space)'}));
+  const firstFree = PEOPLE.find(p => !parking[p.id]) || PEOPLE[0];
+  sel.value = cur ? cur.id : firstFree.id;
+  $('pk-leave').value = (parking[sel.value] && parking[sel.value].leave) || '';
+  $('pk-err').textContent = '';
+  $('dlg-park').showModal();
+}
+async function submitPark(ev){
+  ev.preventDefault();
+  const who = $('pk-who').value, cur = occupant(parkAt.drive, parkAt.slot);
+  $('pk-save').disabled = true;
+  try {
+    if (who) await db.doc('parking/' + who).set({drive:parkAt.drive, slot:parkAt.slot, leave:$('pk-leave').value || '', updatedAt:new Date().toISOString()});
+    if (cur && cur.id !== who) await db.doc('parking/' + cur.id).delete();
+    $('dlg-park').close();
+  } catch (e) { $('pk-err').textContent = saveError(e); }
+  $('pk-save').disabled = false;
+}
+
+/* ---------- layout dialog ---------- */
+function drawLayoutRows(){
+  const box = $('ly-rows'); box.replaceChildren();
+  lyDraft.forEach((d, i) => {
+    const name = h('input', {type:'text', id:'ly-name-' + i, maxlength:'30', value:d.name, required:''});
+    name.addEventListener('input', () => { d.name = name.value; });
+    const sp = h('select', {id:'ly-spaces-' + i});
+    [1,2,3,4].forEach(n => sp.append(h('option', {value:String(n), text:String(n)})));
+    sp.value = String(d.spaces); sp.addEventListener('input', () => { d.spaces = Number(sp.value); });
+    const ch = h('select', {id:'ly-charger-' + i});
+    ch.append(h('option', {value:'', text:'No charger'}));
+    CHARGERS.forEach(c => ch.append(h('option', {value:c.id, text:c.name})));
+    ch.value = d.charger || ''; ch.addEventListener('input', () => { d.charger = ch.value; });
+    box.append(h('div', {class:'lyrow'},
+      h('label', {class:'field'}, 'Name', name),
+      h('label', {class:'field'}, 'Deep', sp),
+      h('div', {class:'wide'},
+        h('label', {class:'field'}, 'Charger', ch),
+        h('button', {class:'btn danger', type:'button', text:'Remove', disabled: lyDraft.length < 2 ? '' : null,
+          onclick: () => { lyDraft.splice(i, 1); drawLayoutRows(); }}))));
+  });
+  $('ly-add').disabled = lyDraft.length >= 6;
+}
+function openLayout(){
+  lyDraft = drives().map(d => ({id:d.id, name:d.name, spaces:d.spaces, charger:d.charger}));
+  $('ly-err').textContent = ''; drawLayoutRows(); $('dlg-layout').showModal();
+}
+async function submitLayout(ev){
+  ev.preventDefault();
+  if (lyDraft.some(d => !d.name.trim())){ $('ly-err').textContent = 'Give every driveway a name.'; return; }
+  $('ly-save').disabled = true;
+  try {
+    await db.doc('house/layout').set({drives: lyDraft.map(d => ({id:d.id, name:d.name.trim().slice(0, 30), spaces:d.spaces, charger:d.charger || ''}))});
+    $('dlg-layout').close();
+  } catch (e) { $('ly-err').textContent = saveError(e); }
+  $('ly-save').disabled = false;
+}
+
+/* ---------- battery dialog ---------- */
+function openSoc(pid){
+  socFor = pid;
+  const isPw = pid === 'powerwall';
+  const p = isPw ? {name:'Powerwall', car:'Home battery, ' + POWERWALL_KWH + ' kWh'} : person(pid);
+  const c = isPw ? powerwall : cars[pid];
+  const v = (c && typeof c.soc === 'number') ? Math.round(c.soc) : 50;
+  $('soc-title').textContent = isPw ? 'Powerwall level' : p.name + "'s battery";
+  $('soc-car').textContent = p.car;
+  $('soc-range').value = v; $('soc-num').value = v; $('soc-err').textContent = '';
+  $('dlg-soc').showModal();
+}
+async function submitSoc(ev){
+  ev.preventDefault();
+  const v = Number($('soc-num').value);
+  if (!Number.isFinite(v) || v < 0 || v > 100){ $('soc-err').textContent = 'Enter a number from 0 to 100.'; return; }
+  $('soc-save').disabled = true;
+  try {
+    await db.doc(socFor === 'powerwall' ? 'house/powerwall' : 'cars/' + socFor).set({soc: Math.round(v), updatedAt: new Date().toISOString()});
+    $('dlg-soc').close();
+  } catch (e) { $('soc-err').textContent = saveError(e); }
+  $('soc-save').disabled = false;
+}
+
+/* ---------- wiring ---------- */
+function wire(){
+  fillSelects();
+  $('form-book').addEventListener('submit', submitBook);
+  $('bk-delete').addEventListener('click', deleteBook);
+  $('bk-cancel').addEventListener('click', () => $('dlg-book').close());
+  $('bk-presets').addEventListener('click', e => {
+    const b = e.target.closest('button[data-s]'); if (!b) return;
+    $('bk-start').value = b.dataset.s; $('bk-end').value = b.dataset.e; showEnergy();
+  });
+  ['bk-start','bk-end','bk-charger'].forEach(id => $(id).addEventListener('input', showEnergy));
+  $('form-park').addEventListener('submit', submitPark);
+  $('pk-cancel').addEventListener('click', () => $('dlg-park').close());
+  $('pk-who').addEventListener('input', () => { const r = parking[$('pk-who').value]; $('pk-leave').value = (r && r.leave) || ''; });
+  $('edit-layout').addEventListener('click', openLayout);
+  $('form-layout').addEventListener('submit', submitLayout);
+  $('ly-cancel').addEventListener('click', () => $('dlg-layout').close());
+  $('ly-add').addEventListener('click', () => {
+    if (lyDraft.length >= 6) return;
+    lyDraft.push({id:'d' + Date.now().toString(36), name:'Driveway ' + (lyDraft.length + 1), spaces:2, charger:''});
+    drawLayoutRows();
+  });
+  $('form-soc').addEventListener('submit', submitSoc);
+  $('soc-cancel').addEventListener('click', () => $('dlg-soc').close());
+  $('soc-range').addEventListener('input', () => { $('soc-num').value = $('soc-range').value; });
+  $('soc-num').addEventListener('input', () => { $('soc-range').value = $('soc-num').value; });
+  const dock = document.querySelectorAll('.dock button');
+  const setDock = id => dock.forEach(b => b.setAttribute('aria-current', b.dataset.go === id ? 'true' : 'false'));
+  dock.forEach(b => b.addEventListener('click', () => { setDock(b.dataset.go); $(b.dataset.go).scrollIntoView({block:'start'}); }));
+  if ('IntersectionObserver' in window){
+    const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) setDock(e.target.id); }); }, {rootMargin:'-35% 0px -60% 0px'});
+    ['sec-cars','sec-drive','sec-cal'].forEach(id => io.observe($(id)));
+  }
+  $('prev').addEventListener('click', () => { if (weekOffset > -2){ weekOffset--; renderNights(); } });
+  $('next').addEventListener('click', () => { weekOffset++; renderNights(); });
+  $('today').addEventListener('click', () => { weekOffset = 0; renderNights(); });
+}
+async function init(){
+  wire(); render();
+  banner('Loading the shared rota…');
+  const use = n => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
+  let user = null;
+  try { const r = await Promise.all([use('db'), use('user')]); db = r[0]; user = r[1]; } catch (e) { db = null; }
+  if (!db){
+    banner('The shared rota is not available in this view. Open the page signed in to Claude to see and change bookings.');
+    return;
+  }
+  canWrite = true;
+  try { if (user && (await user.can('data.write')) === false) canWrite = false; } catch (e) {}
+  render();
+  let settled = false;
+  const slow = setTimeout(() => { if (!settled) banner('The shared rota cannot be reached yet. It will appear when the connection returns.'); }, 10000);
+  const got = snap => {
+    if (snap.metadata && snap.metadata.fromCache) return;
+    settled = true; clearTimeout(slow);
+    banner(canWrite ? '' : 'You can see the rota but not change it. Ask the owner for Contributor access.');
+  };
+  const fail = () => { settled = true; clearTimeout(slow); banner('The shared rota stopped updating. Reopen the page to reconnect.'); };
+  db.collection('cars').onSnapshot(snap => {
+    const next = {}; snap.docs.forEach(d => { if (person(d.id)) next[d.id] = d.data() || {}; });
+    cars = next; got(snap); render();
+  }, fail);
+  db.doc('house/layout').onSnapshot(snap => {
+    layoutDoc = snap.exists ? (snap.data() || null) : null; got(snap); render();
+  }, fail);
+  db.collection('parking').onSnapshot(snap => {
+    const next = {};
+    snap.docs.forEach(d => {
+      const v = d.data();
+      if (person(d.id) && v && typeof v.drive === 'string' && Number.isInteger(v.slot) && v.slot >= 0) next[d.id] = v;
+    });
+    parking = next; got(snap); render();
+  }, fail);
+  db.doc('house/powerwall').onSnapshot(snap => {
+    powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
+  }, fail);
+  const cutoff = ymd(addDays(new Date(), -15));
+  db.collection('sessions').where('date', '>=', cutoff).onSnapshot(snap => {
+    sessions = snap.docs.map(d => validSession(d.id, d.data())).filter(Boolean);
+    got(snap); render();
+  }, fail);
+  setInterval(() => { if (!document.hidden) render(); }, 60000);
+}
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>

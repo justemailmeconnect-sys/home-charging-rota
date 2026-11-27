@@ -1,0 +1,44 @@
+# Home Charging Rota
+
+A shared dashboard for a seven-car household with two Andersen chargers, two driveways and a Powerwall.
+
+It shows:
+
+- **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
+- **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
+- **Who is charging** – a night-by-night calendar of charger reservations, with the cheap-rate window shaded.
+
+## How it is built
+
+Everything is in one file, `index.html`: markup, styles and script. There is no build step.
+
+It is published as a Claude artifact. Shared data lives in the artifact's built-in database, reached with `claude.use("db")`, so the page only shows live data when opened as the artifact. Opened as a plain file it renders, but stays empty and read-only.
+
+### Data
+
+| Path | Contents |
+|---|---|
+| `cars/{personId}` | `{ soc, updatedAt }` |
+| `house/powerwall` | `{ soc, updatedAt }` |
+| `house/layout` | `{ drives: [{ id, name, spaces, charger }] }` |
+| `parking/{personId}` | `{ drive, slot, leave, updatedAt }` – slot 0 is nearest the road |
+| `sessions/{id}` | `{ who, charger, date, start, end, updatedAt }` |
+
+A "night" runs midday to midday. A session's `date` is the day the night starts, so a 02:00 booking belongs to the evening before.
+
+### Rules the page enforces
+
+- Two bookings cannot overlap on one charger, and one car cannot hold both chargers at once.
+- The charger cable reaches the garage-end space and the one behind it on each drive.
+- Booking a charger for tonight places that person in a free charging space on the matching drive. It never moves anyone else.
+- A car is flagged "Blocked in" when someone nearer the road leaves later or has no leaving time.
+
+## People, cars and chargers
+
+These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there.
+
+## Not built yet
+
+- Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.
+- Live Powerwall level.
+- Running outside Claude. That needs hosting plus a database to replace the artifact's built-in one.
