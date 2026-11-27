@@ -426,6 +426,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   <form id="form-soc">
     <h3 id="soc-title">Battery level</h3>
     <p class="muted small" id="soc-car" style="margin:0"></p>
+    <p class="small" id="soc-must" style="margin:0;font-weight:600" hidden>You need to update this before using the rota. An estimate is fine, but keep it within 10% of your real charge.</p>
     <div class="socrow">
       <input type="range" id="soc-range" min="0" max="100" step="1" aria-label="Battery percent slider">
       <label class="field"><span class="small">Percent</span>
@@ -581,6 +582,7 @@ let membersLoaded = false, welcomed = false, mePick = null;
 let noteDocs = {};     // viewer id -> {noteId: {text, person, at}} from notes/{viewer id}; only they and the owner write it
 const NOTE_KEEP = 20, NOTE_DAYS = 14, NOTE_SHOW = 10;
 let socFor = null;
+let socRequired = false;   // the on-open charge update cannot be dismissed
 
 /* Bookings come from two places: each person's own document under bookings/ (only they and the
    owner may write it, so nobody else can remove a booking) and older ones, one per document, under sessions/. */
@@ -1097,10 +1099,17 @@ function openSoc(pid, opts){
   const c = isPw ? powerwall : cars[pid];
   const v = (c && typeof c.soc === 'number') ? Math.round(c.soc) : 50;
   $('soc-title').textContent = welcome ? 'Hi ' + p.name + ', what is your charge now?' : isPw ? 'Powerwall level' : p.name + "'s battery";
-  $('soc-cancel').textContent = welcome ? 'Not now' : 'Cancel';
-  $('soc-car').textContent = p.car;
-  $('soc-range').value = v; $('soc-num').value = v; $('soc-err').textContent = '';
+  /* On opening the rota the update is compulsory: no cancel, Escape does nothing, and the number starts
+     empty so the old value cannot just be saved again without looking. */
+  socRequired = welcome;
+  $('soc-cancel').hidden = welcome;
+  $('soc-must').hidden = !welcome;
+  $('soc-car').textContent = p.car + (welcome && c && typeof c.soc === 'number'
+    ? '. Last entered ' + Math.round(c.soc) + '%' + (c.updatedAt ? ', ' + ago(c.updatedAt) : '') + '.' : '');
+  $('soc-range').value = v; $('soc-num').value = welcome ? '' : v; $('soc-err').textContent = '';
+  $('soc-num').placeholder = welcome ? 'e.g. 45' : '';
   $('dlg-soc').showModal();
+  if (welcome) $('soc-num').focus();
 }
 /* ---------- notes ---------- */
 function renderNotes(){
@@ -1196,6 +1205,7 @@ async function submitSoc(ev){
   $('soc-save').disabled = true;
   try {
     await db.doc(socFor === 'powerwall' ? 'house/powerwall' : 'cars/' + socFor).set({soc: Math.round(v), updatedAt: new Date().toISOString()});
+    socRequired = false;
     $('dlg-soc').close();
   } catch (e) { $('soc-err').textContent = saveError(e); }
   $('soc-save').disabled = false;
@@ -1226,7 +1236,8 @@ function wire(){
   $('form-me').addEventListener('submit', submitMe);
   $('note-form').addEventListener('submit', postNote);
   $('dlg-me').addEventListener('cancel', e => e.preventDefault());   // picking a name cannot be skipped
-  $('soc-cancel').addEventListener('click', () => $('dlg-soc').close());
+  $('soc-cancel').addEventListener('click', () => { if (!socRequired) $('dlg-soc').close(); });
+  $('dlg-soc').addEventListener('cancel', e => { if (socRequired) e.preventDefault(); });
   $('soc-range').addEventListener('input', () => { $('soc-num').value = $('soc-range').value; });
   $('soc-num').addEventListener('input', () => { $('soc-range').value = $('soc-num').value; });
   const dock = document.querySelectorAll('.side button[data-go]');
