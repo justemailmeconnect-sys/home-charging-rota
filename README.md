@@ -37,6 +37,8 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 
 These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there.
 
+The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's Cayenne takes 22 kW, every other car 11 kW. Booking estimates use the slower of the car and the charger.
+
 ## Not built yet
 
 - Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.

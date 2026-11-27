@@ -16,7 +16,8 @@
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
-  --fill-high:#b5d6bf; --fill-high-edge:#5e9a72; --fill-mid:#efd8a2; --fill-mid-edge:#c4973a; --fill-low:#ecb6a6; --fill-low-edge:#bf5d45;
+  --fill-high:#0f7d43; --fill-mid:#e3a008; --fill-low:#c62828;
+  --fill-high-ink:var(--on-accent); --fill-mid-ink:var(--ink); --fill-low-ink:var(--on-accent);
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   color-scheme:light;
@@ -64,14 +65,14 @@ section.glass{padding:16px;scroll-margin-top:12px}
 
 /* batteries */
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
-.car{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:20px;
+.car{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:0;border-radius:20px;
   background:var(--tile);border:1px solid var(--stroke);position:relative;overflow:hidden;min-width:0;
   box-shadow:0 4px 16px rgba(60,40,20,.08)}
 .car::before{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--who);
-  box-shadow:0 0 0 3px rgba(255,255,255,.7);z-index:2}
+  box-shadow:0 0 0 3px rgba(255,255,255,.7);z-index:3}
 .car.pw::before{display:none}
 button.car:hover{background:var(--solid)}
-.car > :not(.liquid){position:relative;z-index:1}
+.car .face{display:flex;flex-direction:column;gap:6px;padding:14px;position:relative;z-index:1}
 .car .name{font-size:16px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;padding-right:22px}
 .car .soc{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
 .car .soc span{font-size:17px;font-weight:600}
@@ -79,12 +80,14 @@ button.car:hover{background:var(--solid)}
 .car .muted{color:var(--ink)}
 .state{font-size:12.5px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
 .state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
-/* The tile is a beaker: colour fills it from the bottom to the battery level (green, yellow or red by level),
-   with a crisp line at the surface. */
-.liquid{position:absolute;left:0;right:0;bottom:0;height:var(--fill);z-index:0;pointer-events:none;
-  background:linear-gradient(to bottom,rgba(255,255,255,.18),rgba(255,255,255,0) 60%),var(--liq);
-  border-top:2px solid var(--liq-edge)}
-.liquid.full{border-top:0}
+/* The tile is a beaker: deep colour fills it from the bottom to the battery level (green over 70%,
+   yellow 30% to 70%, red under 30%). The fill holds a second copy of the tile's text in a colour that
+   reads on it, clipped to the filled part, so text changes colour exactly where the level crosses it. */
+.liquid{position:absolute;inset:0;z-index:2;pointer-events:none;background:var(--liq);color:var(--liq-ink);
+  -webkit-clip-path:inset(calc(100% - var(--fill)) 0 0 0);clip-path:inset(calc(100% - var(--fill)) 0 0 0)}
+.liquid .muted:not(.state){color:inherit}
+.liquid::after{content:"";position:absolute;left:0;right:0;top:calc(100% - var(--fill));height:2px;background:rgba(255,255,255,.4)}
+.liquid.full::after{display:none}
 
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -315,24 +318,25 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 
 <script>
 const PEOPLE = [
-  {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6'},
-  {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c'},
-  {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d'},
-  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed'},
-  {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d'},
+  {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6', kw:11},
+  {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c', kw:11},
+  {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d', kw:11},
+  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed', kw:11},
+  {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d', kw:11},
   {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22},
-  {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82'}
+  {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11}
 ];
 const CHARGERS = [
-  {id:'andersen-1', name:'Andersen 1', kw:11},
-  {id:'andersen-2', name:'Andersen 2', kw:11}
+  {id:'andersen-1', name:'Andersen 1', kw:22},
+  {id:'andersen-2', name:'Andersen 2', kw:22}
 ];
 const POWERWALL_KWH = 26.6;
 const CHEAP = ['23:30','05:30'];
 const LOW = 30;
 const person = id => PEOPLE.find(p => p.id === id);
 const charger = id => CHARGERS.find(c => c.id === id);
-/* A car charges at the slower of its own limit (kw in PEOPLE, if set) and the charger's. */
+/* A car charges at the slower of its own limit (kw in PEOPLE) and the charger's.
+   The Andersens give 22 kW; only Ali's car takes that, the rest top out at 11 kW. */
 const rate = (pid, cid) => Math.min(charger(cid).kw, (person(pid) && person(pid).kw) || Infinity);
 
 /* ---------- time helpers: a "night" runs midday to midday ---------- */
@@ -493,11 +497,16 @@ function renderSummary(){
 }
 /* The coloured fill inside a battery tile; nothing when the level is unknown.
    Over 70% green, 30% to 70% yellow, under 30% red. */
-function liquid(soc){
+function liquid(soc, parts){
   if (soc == null) return null;
   const tone = soc > 70 ? 'high' : soc >= LOW ? 'mid' : 'low';
   return h('span', {class:'liquid' + (soc >= 100 ? ' full' : ''), 'aria-hidden':'true',
-    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ');--liq-edge:var(--fill-' + tone + '-edge)'});
+    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ');--liq-ink:var(--fill-' + tone + '-ink)'},
+    h('span', {class:'face'}, ...parts()));
+}
+/* A battery tile: its text, plus the fill carrying a recoloured copy of the same text. */
+function batteryTile(attrs, soc, parts){
+  return h(canWrite ? 'button' : 'div', attrs, h('span', {class:'face'}, ...parts()), liquid(soc, parts));
 }
 function renderCars(){
   const box = $('cars'); box.replaceChildren();
@@ -506,15 +515,14 @@ function renderCars(){
     const c = powerwall;
     const known = c && typeof c.soc === 'number' && c.soc >= 0 && c.soc <= 100;
     const soc = known ? Math.round(c.soc) : null;
-    box.append(h(canWrite ? 'button' : 'div', {class:'car pw', type: canWrite ? 'button' : null, style:'--who:var(--emerald)',
+    box.append(batteryTile({class:'car pw', type: canWrite ? 'button' : null, style:'--who:var(--emerald)',
         'aria-label': 'Powerwall, ' + (known ? soc + ' percent' : 'level not set'),
-        onclick: canWrite ? () => openSoc('powerwall') : null},
-      liquid(soc),
+        onclick: canWrite ? () => openSoc('powerwall') : null}, soc, () => [
       h('span', {class:'name', text:'Powerwall'}),
       h('span', {class:'muted small', text:'Home battery, ' + POWERWALL_KWH + ' kWh'}),
       known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'\u2013'}),
       h('span', {class:'state muted', text: known ? 'About ' + (Math.round(soc*POWERWALL_KWH)/100).toFixed(1) + ' kWh stored' : 'Level not set'}),
-      h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : '')})));
+      h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : '')})]));
   }
   PEOPLE.forEach(p => {
     const c = cars[p.id];
@@ -528,16 +536,15 @@ function renderCars(){
     else if (next){ state = 'Booked ' + next.start + ' on ' + charger(next.charger).name; cls = 'booked'; }
     else if (known && soc < LOW){ state = 'Low, no slot tonight'; cls = 'low'; }
     else { state = 'No slot tonight'; cls = 'muted'; }
-    const tile = h(canWrite ? 'button' : 'div', {class:'car', type: canWrite ? 'button' : null, style:'--who:' + p.color,
+    const tile = batteryTile({class:'car', type: canWrite ? 'button' : null, style:'--who:' + p.color,
         'aria-label': p.name + ', ' + p.car + ', ' + (known ? soc + ' percent' : 'level not set'),
-        onclick: canWrite ? () => openSoc(p.id) : null},
-      liquid(soc),
+        onclick: canWrite ? () => openSoc(p.id) : null}, soc, () => [
       h('span', {class:'name', text:p.name}),
       h('span', {class:'muted small', text: p.car + (p.kw ? ' \u00b7 ' + p.kw + ' kW' : '')}),
       known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'–'}),
       h('span', {class:'state ' + cls, text:state}),
       h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : 'Level not set')})
-    );
+    ]);
     box.append(tile);
   });
 }
