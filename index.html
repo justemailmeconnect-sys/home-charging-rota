@@ -33,7 +33,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
   radial-gradient(46% 38% at 6% 88%, #a27c5a 0, transparent 70%),
   radial-gradient(40% 30% at 50% 45%, #d9c6ae 0, transparent 75%),
   linear-gradient(160deg,#cdbba5,#b8a38b)}
-main{max-width:1080px;margin:0 auto;padding:16px 16px 110px;display:flex;flex-direction:column;gap:16px}
+main{max-width:1080px;margin:0 auto;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:30px;line-height:1.1;font-weight:600}
 h2{font-size:18px;font-weight:700}
@@ -143,11 +143,28 @@ button.slot:hover{background:#fff}
 .key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);align-items:center;font-weight:500}
 .key i{display:inline-block;width:18px;height:10px;border-radius:5px;background:var(--night);border:1px solid var(--line);vertical-align:middle;margin-right:5px}
 
-/* floating pill nav */
-.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:999px;z-index:5;
-  max-width:calc(100% - 24px)}
-.dock button{border:0;background:transparent;padding:9px 12px;border-radius:999px;font-weight:600;font-size:13.5px;white-space:nowrap}
-.dock button[aria-current="true"]{background:#fff;box-shadow:0 2px 10px rgba(60,40,20,.18)}
+/* side menu: a fixed sidebar on the left on wide screens, a drawer from the left on phones */
+.side{position:fixed;z-index:7;display:flex;flex-direction:column;gap:4px;padding:12px}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 10px;font-weight:700;font-size:15px}
+.side button[data-go]{border:0;background:transparent;padding:11px 14px;border-radius:999px;font-weight:600;font-size:14px;text-align:left;white-space:nowrap}
+.side button[data-go]:hover{background:rgba(255,255,255,.5)}
+.side button[aria-current="true"]{background:#fff;box-shadow:0 2px 10px rgba(60,40,20,.18)}
+.icon-btn{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--stroke);background:var(--solid);display:grid;place-items:center;padding:0}
+.icon-btn:hover{background:#fff}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+.scrim{position:fixed;inset:0;z-index:6;background:rgba(40,28,18,.4)}
+.scrim[hidden]{display:none}
+@media (min-width:820px){
+  body{padding-left:216px}
+  .side{top:16px;left:16px;width:184px}
+  .menu-btn,.side-close,.scrim{display:none!important}
+}
+@media (max-width:819.98px){
+  .side{top:0;left:0;bottom:0;width:min(260px,78vw);border-radius:0 26px 26px 0;background:rgba(250,245,238,.94);transform:translateX(-105%);visibility:hidden;
+    transition:transform .22s ease,visibility 0s linear .22s}
+  .side.open{transform:none;visibility:visible;transition:transform .22s ease}
+}
+@media (prefers-reduced-motion:reduce){.side,.side.open{transition:none}}
 
 /* dialogs */
 dialog{border:1px solid var(--stroke);border-radius:26px;background:rgba(250,245,238,.94);color:var(--ink);
@@ -175,7 +192,11 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 <main>
   <header>
     <div class="glass topbar">
-      <span class="brand"><span class="orb" aria-hidden="true"></span><span>Home Charging Rota</span></span>
+      <span class="brand">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-controls="side" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="orb" aria-hidden="true"></span><span>Home Charging Rota</span></span>
       <span class="muted" id="top-date"></span>
     </div>
     <div class="hello">
@@ -228,7 +249,13 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
   </section>
 </main>
-<nav class="glass dock" aria-label="Sections">
+<div class="scrim" id="scrim" hidden></div>
+<nav class="glass side" id="side" aria-label="Sections">
+  <div class="side-head"><span>Menu</span>
+    <button class="icon-btn side-close" id="side-close" type="button" aria-label="Close menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
   <button type="button" data-go="sec-tonight" aria-current="true">Tonight</button>
   <button type="button" data-go="sec-cars">Batteries</button>
   <button type="button" data-go="sec-drive">Driveway</button>
@@ -910,9 +937,22 @@ function wire(){
   $('soc-cancel').addEventListener('click', () => $('dlg-soc').close());
   $('soc-range').addEventListener('input', () => { $('soc-num').value = $('soc-range').value; });
   $('soc-num').addEventListener('input', () => { $('soc-range').value = $('soc-num').value; });
-  const dock = document.querySelectorAll('.dock button');
+  const dock = document.querySelectorAll('.side button[data-go]');
   const setDock = id => dock.forEach(b => b.setAttribute('aria-current', b.dataset.go === id ? 'true' : 'false'));
-  dock.forEach(b => b.addEventListener('click', () => { setDock(b.dataset.go); $(b.dataset.go).scrollIntoView({block:'start'}); }));
+  const drawer = () => window.matchMedia('(max-width:819.98px)').matches;
+  const openMenu = () => { $('side').classList.add('open'); $('scrim').hidden = false; $('menu-btn').setAttribute('aria-expanded', 'true');
+    (document.querySelector('.side button[aria-current="true"]') || dock[0]).focus(); };
+  const closeMenu = refocus => { if (!$('side').classList.contains('open')) return;
+    $('side').classList.remove('open'); $('scrim').hidden = true; $('menu-btn').setAttribute('aria-expanded', 'false');
+    if (refocus) $('menu-btn').focus(); };
+  $('menu-btn').addEventListener('click', openMenu);
+  $('side-close').addEventListener('click', () => closeMenu(true));
+  $('scrim').addEventListener('click', () => closeMenu(true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer()) closeMenu(true); });
+  dock.forEach(b => b.addEventListener('click', () => {
+    setDock(b.dataset.go); if (drawer()) closeMenu(false);
+    $(b.dataset.go).scrollIntoView({block:'start'});
+  }));
   if ('IntersectionObserver' in window){
     const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) setDock(e.target.id); }); }, {rootMargin:'-35% 0px -60% 0px'});
     ['sec-tonight','sec-cars','sec-drive','sec-cal'].forEach(id => io.observe($(id)));

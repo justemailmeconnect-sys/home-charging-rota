@@ -9,6 +9,10 @@ It shows:
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
 - **Coming up** – the nights after tonight, for booking ahead, with the cheap-rate window shaded. Two weeks show at first; "Show more nights" reaches about two months.
 
+## Menu
+
+On wide screens the section menu is a sidebar on the left. On phones it opens from the Menu button at the top left.
+
 ## How it is built
 
 Everything is in one file, `index.html`: markup, styles and script. There is no build step.
