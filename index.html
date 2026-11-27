@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="format-detection" content="telephone=no">
 <title>Home Charging Rota</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: frosted glass panels floating over a warm, softly blurred room.
    One big glass panel per section, more opaque glass tiles inside, dark and white pill
-   buttons, a floating pill nav at the bottom. Single warm theme by choice. */
+   buttons, a side menu. Single warm theme by choice.
+   Tuned for iPhone (Safari) and Samsung (Samsung Internet, Chrome): 16px form text so iOS does not zoom,
+   hover only where there is a mouse, no tap delay, safe areas, and a solid fallback where blur is missing. */
 :root{
   --bg:#c9b7a1; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
   --glass:rgba(255,255,255,.36); --tile:rgba(255,255,255,.60); --solid:rgba(255,255,255,.86);
@@ -37,13 +41,17 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
   radial-gradient(46% 38% at 6% 88%, #a27c5a 0, transparent 70%),
   radial-gradient(40% 30% at 50% 45%, #d9c6ae 0, transparent 75%),
   linear-gradient(160deg,#cdbba5,#b8a38b)}
-main{max-width:1080px;margin:0 auto;padding:16px 16px 32px;display:flex;flex-direction:column;gap:16px}
+main{max-width:1080px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,calc(env(safe-area-inset-bottom) + 16px)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:30px;line-height:1.1;font-weight:600}
 h2{font-size:18px;font-weight:700}
 h3{font-size:18px;line-height:1.15;font-weight:700}
-button,input,select{font:inherit;color:inherit}
-button{cursor:pointer}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+html{-webkit-tap-highlight-color:transparent;color-scheme:only light}
+/* iOS zooms into any field with text under 16px, so form fields are 16px on phones. */
+input,select,textarea{font-size:16px!important}
+body:has(dialog[open]),body.menu-open{overflow:hidden}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .muted{color:var(--muted)}
 .small{font-size:12.5px}
@@ -75,7 +83,6 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .car::before{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--who);
   box-shadow:0 0 0 3px rgba(255,255,255,.7);z-index:3}
 .car.pw::before{display:none}
-button.car:hover{background:var(--solid)}
 .car .face{display:flex;flex-direction:column;gap:6px;padding:14px;position:relative;z-index:1}
 .car .name{font-size:16px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;padding-right:22px}
 .car .soc{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
@@ -96,9 +103,7 @@ button.car:hover{background:var(--solid)}
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .btn{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--solid);font-weight:600;font-size:13.5px;min-height:38px}
-.btn:hover{background:#fff}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.btn.primary:hover{background:#34302b}
 .btn.danger{color:var(--crit)}
 .btn:disabled{opacity:.5;cursor:default}
 
@@ -109,7 +114,6 @@ button.car:hover{background:var(--solid)}
 .end{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;padding:2px 6px}
 .space{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:4px 6px;border:0;
   border-radius:12px;background:transparent;text-align:left;min-width:0}
-button.space:hover{background:rgba(255,255,255,.45)}
 .car-art{width:30px;height:auto;display:block}
 .car-art .body{fill:var(--who);stroke:rgba(0,0,0,.28);stroke-width:1}
 .car-art .glass{fill:rgba(255,255,255,.6)}
@@ -126,7 +130,6 @@ button.space:hover{background:rgba(255,255,255,.45)}
 .units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .unit{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;border-radius:20px;background:var(--tile);
   border:1px solid var(--stroke);text-align:center;min-width:0;box-shadow:0 4px 16px rgba(60,40,20,.08)}
-button.unit:hover{background:var(--solid)}
 .unit svg{width:104px;height:auto;display:block;overflow:visible}
 .unit-art .led{fill:var(--led)}
 .unit-art .glow{fill:var(--led);opacity:.55}
@@ -157,7 +160,7 @@ button.unit:hover{background:var(--solid)}
 .note-head b i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .note-head .spacer{flex:1}
 .note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.note .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:12.5px;padding:4px 6px;border-radius:8px}
+.note .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:13px;padding:10px 10px;margin:-8px -6px;border-radius:10px;min-height:40px}
 /* first-open name picker */
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .name-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);
@@ -178,7 +181,6 @@ button.unit:hover{background:var(--solid)}
 .ahead-day{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
 .ahead-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:6px 10px;border-radius:12px;
   background:var(--tile);border:1px solid var(--stroke);text-align:left;width:100%}
-button.ahead-row:hover{background:var(--solid)}
 .ahead-row .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
 .ahead-row .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .ahead-row .where{font-size:12.5px;color:var(--muted);font-weight:600;text-align:right;overflow-wrap:anywhere}
@@ -193,10 +195,8 @@ button.ahead-row:hover{background:var(--solid)}
 .side{position:fixed;z-index:7;display:flex;flex-direction:column;gap:4px;padding:12px}
 .side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 10px;font-weight:700;font-size:15px}
 .side button[data-go]{border:0;background:transparent;padding:11px 14px;border-radius:999px;font-weight:600;font-size:14px;text-align:left;white-space:nowrap}
-.side button[data-go]:hover{background:rgba(255,255,255,.5)}
 .side button[aria-current="true"]{background:#fff;box-shadow:0 2px 10px rgba(60,40,20,.18)}
-.icon-btn{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--stroke);background:var(--solid);display:grid;place-items:center;padding:0}
-.icon-btn:hover{background:#fff}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--stroke);background:var(--solid);display:grid;place-items:center;padding:0}
 .icon-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
 .scrim{position:fixed;inset:0;z-index:6;background:rgba(40,28,18,.4)}
 .scrim[hidden]{display:none}
@@ -206,7 +206,7 @@ button.ahead-row:hover{background:var(--solid)}
   .menu-btn,.side-close,.scrim{display:none!important}
 }
 @media (max-width:819.98px){
-  .side{top:0;left:0;bottom:0;width:min(260px,78vw);border-radius:0 26px 26px 0;background:rgba(250,245,238,.94);transform:translateX(-105%);visibility:hidden;
+  .side{top:0;left:0;bottom:0;width:min(260px,78vw);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-radius:0 26px 26px 0;background:rgba(250,245,238,.94);transform:translateX(-105%);visibility:hidden;
     transition:transform .22s ease,visibility 0s linear .22s}
   .side.open{transform:none;visibility:visible;transition:transform .22s ease}
 }
@@ -215,7 +215,7 @@ button.ahead-row:hover{background:var(--solid)}
 /* dialogs */
 dialog{border:1px solid var(--stroke);border-radius:26px;background:rgba(250,245,238,.94);color:var(--ink);
   -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 24px 70px rgba(40,25,10,.35);
-  padding:20px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px)}
+  padding:20px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(40,28,18,.45)}
 form{display:flex;flex-direction:column;gap:12px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;min-width:0}
@@ -232,6 +232,21 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .lyrow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lyrow .wide{grid-column:1 / 3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .glass{background:rgba(250,245,238,.9)}
+  dialog{background:rgb(250,245,238)}
+}
+/* Hover looks only on devices with a mouse; on phones they would stick after a tap. */
+@media (hover:hover) and (pointer:fine){
+  button.car:hover{background:var(--solid)}
+  .btn:hover{background:#fff}
+  .btn.primary:hover{background:#34302b}
+  button.space:hover{background:rgba(255,255,255,.45)}
+  button.unit:hover{background:var(--solid)}
+  button.ahead-row:hover{background:var(--solid)}
+  .side button[data-go]:hover{background:rgba(255,255,255,.5)}
+  .icon-btn:hover{background:#fff}
+}
 </style>
 </head>
 <body>
@@ -351,7 +366,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <select id="bk-who"></select>
     </label>
     <label class="field">Battery now (%)
-      <input type="number" id="bk-soc" min="0" max="100" step="1" inputmode="numeric" required>
+      <input type="text" id="bk-soc" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" required>
     </label>
     <div class="row" id="bk-where">
       <label class="field">Driveway
@@ -430,7 +445,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="socrow">
       <input type="range" id="soc-range" min="0" max="100" step="1" aria-label="Battery percent slider">
       <label class="field"><span class="small">Percent</span>
-        <input type="number" id="soc-num" min="0" max="100" step="1" inputmode="numeric" required>
+        <input type="text" id="soc-num" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" required>
       </label>
     </div>
     <p class="err" id="soc-err" role="alert"></p>
@@ -1243,10 +1258,10 @@ function wire(){
   const dock = document.querySelectorAll('.side button[data-go]');
   const setDock = id => dock.forEach(b => b.setAttribute('aria-current', b.dataset.go === id ? 'true' : 'false'));
   const drawer = () => window.matchMedia('(max-width:819.98px)').matches;
-  const openMenu = () => { $('side').classList.add('open'); $('scrim').hidden = false; $('menu-btn').setAttribute('aria-expanded', 'true');
+  const openMenu = () => { document.body.classList.add('menu-open'); $('side').classList.add('open'); $('scrim').hidden = false; $('menu-btn').setAttribute('aria-expanded', 'true');
     (document.querySelector('.side button[aria-current="true"]') || dock[0]).focus(); };
   const closeMenu = refocus => { if (!$('side').classList.contains('open')) return;
-    $('side').classList.remove('open'); $('scrim').hidden = true; $('menu-btn').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('menu-open'); $('side').classList.remove('open'); $('scrim').hidden = true; $('menu-btn').setAttribute('aria-expanded', 'false');
     if (refocus) $('menu-btn').focus(); };
   $('menu-btn').addEventListener('click', openMenu);
   $('side-close').addEventListener('click', () => closeMenu(true));
