@@ -145,6 +145,11 @@ button.unit:hover{background:var(--solid)}
 .unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
+/* evening prompt: from 22:00, someone low and a charger still free tonight */
+.nudge{padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(255,236,214,.78)}
+.nudge h2{font-size:16px}
+.nudge p{margin:0;font-size:13.5px;font-weight:500}
+.nudge .btns{display:flex;flex-wrap:wrap;gap:8px}
 /* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
 .ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .ahead h3{font-size:15px}
@@ -243,6 +248,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
     <div class="banner" id="banner" hidden></div>
     <div class="banner" id="note" role="status" style="border-color:var(--accent)" hidden></div>
+    <div class="glass nudge" id="nudge" role="status" hidden></div>
   </header>
 
   <section class="glass" id="sec-tonight" aria-labelledby="h-tonight">
@@ -401,6 +407,7 @@ const CHARGERS = [
 const POWERWALL_KWH = 26.6;
 const CHEAP = ['23:30','05:30'];
 const LOW = 30;
+const NUDGE_FROM = '22:00';   // when the evening prompt to charge starts showing
 const person = id => PEOPLE.find(p => p.id === id);
 const charger = id => CHARGERS.find(c => c.id === id);
 /* A car charges at the slower of its own limit (kw in PEOPLE) and the charger's.
@@ -817,7 +824,30 @@ function renderDrive(){
   const away = PEOPLE.filter(p => !placed.has(p.id)).map(p => p.name);
   $('away').textContent = away.length ? 'Not on the drive: ' + away.join(', ') : 'Everyone is on the drive.';
 }
+/* From 22:00 until the cheap window ends, prompt anyone under LOW with nothing booked tonight,
+   as long as a charger is still free tonight. */
+function renderNudge(){
+  const box = $('nudge'), night = currentNight(), n = nowOff();
+  const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
+  const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
+  const free = CHARGERS.filter(c => !taken.has(c.id) && drives().some(d => d.charger === c.id));
+  const low = PEOPLE.filter(p => cars[p.id] && typeof cars[p.id].soc === 'number' && cars[p.id].soc < LOW && !tonightFor(p.id).length)
+                    .sort((a,b) => cars[a.id].soc - cars[b.id].soc);
+  box.replaceChildren();
+  box.hidden = !(showing && free.length && low.length);
+  if (box.hidden) return;
+  const list = low.map(p => p.name + ' (' + Math.round(cars[p.id].soc) + '%)');
+  const names = [list.slice(0, -1).join(', '), list[list.length - 1]].filter(Boolean).join(' and ');
+  box.append(
+    h('h2', {text: low.length === 1 ? low[0].name + ' should charge tonight' : 'Low batteries and a free charger tonight'}),
+    h('p', {text: names + (low.length === 1 ? ' is' : ' are') + ' low and nobody has booked ' +
+      free.map(c => c.name).join(' or ') + ' tonight. It runs ' + CHEAP[0] + ' to ' + CHEAP[1] + '.'}),
+    h('div', {class:'btns'}, ...low.slice(0, free.length * 2).map(p =>
+      h('button', {class:'btn primary', type:'button', text:'Book ' + p.name + ' on ' + free[0].name,
+        onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
+}
 function render(){
+  renderNudge();
   renderDrive();
   $('cars-hint').hidden = !canWrite;
   renderSummary(); renderTonight(); renderCars(); renderNights();
@@ -863,7 +893,7 @@ function openBook(s, date, chargerId, opts){
   $('bk-title').textContent = s ? 'Change booking' : quick
     ? 'Book ' + charger(chargerId).name + (date === currentNight() ? ' tonight' : ' for ' + nice(parseYmd(date))) : 'Book a charger';
   $('bk-where').hidden = !!quick; $('bk-when').hidden = !!quick;
-  $('bk-who').value = s ? s.who : PEOPLE[0].id;
+  $('bk-who').value = s ? s.who : (opts && opts.who) || PEOPLE[0].id;
   $('bk-charger').value = s ? s.charger : chargerId;
   fillDrives((s && s.drive && drives().some(d => d.id === s.drive && d.charger === s.charger)) ? s.drive : driveFor($('bk-charger').value));
   /* A new booking asks for a fresh battery level; changing a booking keeps the last one. */

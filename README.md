@@ -40,6 +40,7 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 - A booking asks for the car's battery level now, the driveway and the charger. Saving it also updates that car's battery tile.
 - Each charger's cable only reaches its own driveway, so the driveway and charger pickers stay matched.
 - Booking a charger for tonight places that person in a free charging space on the chosen driveway. It never moves anyone else.
+- From 22:00 until the cheap window ends, if a charger is still free tonight, the page prompts anyone under 30% with nothing booked, with a button that books them straight in.
 - A car is flagged "Blocked in" when someone nearer the road leaves later or has no leaving time.
 
 ## People, cars and chargers
