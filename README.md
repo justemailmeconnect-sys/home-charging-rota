@@ -4,9 +4,10 @@ A shared dashboard for a seven-car household with two Andersen chargers, two dri
 
 It shows:
 
+- **Charging tonight** – tonight's charger bookings, first thing on the page.
 - **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
-- **Who is charging** – a night-by-night calendar of charger reservations, with the cheap-rate window shaded.
+- **Coming up** – the nights after tonight, for booking ahead, with the cheap-rate window shaded. Two weeks show at first; "Show more nights" reaches about two months.
 
 ## How it is built
 
