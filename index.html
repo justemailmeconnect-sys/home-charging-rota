@@ -241,9 +241,17 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <label class="field">Who
       <select id="bk-who"></select>
     </label>
-    <label class="field">Charger
-      <select id="bk-charger"></select>
+    <label class="field">Battery now (%)
+      <input type="number" id="bk-soc" min="0" max="100" step="1" inputmode="numeric" required>
     </label>
+    <div class="row">
+      <label class="field">Driveway
+        <select id="bk-drive"></select>
+      </label>
+      <label class="field">Charger
+        <select id="bk-charger"></select>
+      </label>
+    </div>
     <label class="field">Night of
       <input type="date" id="bk-night" required>
       <span class="muted small">A night runs midday to midday, so 02:00 belongs to the evening before.</span>
@@ -409,8 +417,8 @@ function note(text){
   const el = $('note'); el.textContent = text; el.hidden = !text;
   clearTimeout(noteTimer); if (text) noteTimer = setTimeout(() => { el.hidden = true; }, 12000);
 }
-async function autoPark(who, chargerId){
-  const d = drives().find(x => x.charger === chargerId); if (!d) return '';
+async function autoPark(who, driveId){
+  const d = drives().find(x => x.id === driveId); if (!d) return '';
   const cur = parking[who];
   if (cur && cur.drive === d.id && chargeable(d, cur.slot)) return '';
   for (let slot = d.spaces - 1; slot >= Math.max(0, d.spaces - 2); slot--){
@@ -460,7 +468,8 @@ function validSession(id, d){
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return null;
   if (!/^\d{2}:\d{2}$/.test(d.start || '') || !/^\d{2}:\d{2}$/.test(d.end || '')) return null;
   const s = span(d.start, d.end); if (s[1] <= s[0]) return null;
-  return {id:id, who:d.who, charger:d.charger, date:d.date, start:d.start, end:d.end};
+  return {id:id, who:d.who, charger:d.charger, date:d.date, start:d.start, end:d.end,
+          drive: typeof d.drive === 'string' ? d.drive : ''};
 }
 
 /* ---------- tiny DOM helper (text only, never markup) ---------- */
@@ -592,7 +601,7 @@ function nightCard(ds, opts){
           onclick: canWrite ? () => openBook(s) : null},
         h('span', {class:'dot'}), h('b', {text:p.name}),
         h('span', {text: s.start + ' to ' + s.end}),
-        h('span', {class:'muted small', text: energy(s.start, s.end, rate(s.who, ch.id))})));
+        h('span', {class:'muted small', text: [driveName(s.drive), energy(s.start, s.end, rate(s.who, ch.id))].filter(Boolean).join(' \u00b7 ')})));
     });
     card.append(h('div', {class:'lane'},
       h('div', {class:'label'}, ch.name, h('small', {text: ch.kw + ' kW'})),
@@ -685,7 +694,30 @@ function banner(text){ const b = $('banner'); b.textContent = text || ''; b.hidd
 /* ---------- booking dialog ---------- */
 function fillSelects(){
   PEOPLE.forEach(p => $('bk-who').append(h('option', {value:p.id, text:p.name + ' · ' + p.car})));
-  CHARGERS.forEach(c => $('bk-charger').append(h('option', {value:c.id, text:c.name + ' · ' + c.kw + ' kW'})));
+  CHARGERS.forEach(c => $('bk-charger').append(h('option', {value:c.id, text:c.name})));
+}
+/* Driveway options: only drives with a charger can be booked; each charger's cable reaches its own drive. */
+const driveName = id => { const d = drives().find(x => x.id === id); return d ? d.name : ''; };
+function fillDrives(selected){
+  const sel = $('bk-drive'); sel.replaceChildren();
+  drives().forEach(d => sel.append(h('option', {value:d.id, disabled: d.charger ? null : '',
+    text: d.name + (d.charger ? '' : ' (no charger)')})));
+  sel.value = selected || '';
+}
+function driveFor(chargerId){ const d = drives().find(x => x.charger === chargerId); return d ? d.id : ''; }
+function syncFromDrive(){
+  const d = drives().find(x => x.id === $('bk-drive').value);
+  if (d && d.charger) $('bk-charger').value = d.charger;
+  showEnergy();
+}
+function syncFromCharger(){
+  const d = drives().find(x => x.id === $('bk-drive').value);
+  if (!d || d.charger !== $('bk-charger').value) $('bk-drive').value = driveFor($('bk-charger').value);
+  showEnergy();
+}
+function socHint(){
+  const c = cars[$('bk-who').value];
+  $('bk-soc').placeholder = (c && typeof c.soc === 'number') ? 'Last entered ' + Math.round(c.soc) + '%' : 'For example 40';
 }
 function showEnergy(){
   const s = $('bk-start').value, e = $('bk-end').value, c = charger($('bk-charger').value);
@@ -696,6 +728,11 @@ function openBook(s, date, chargerId){
   $('bk-title').textContent = s ? 'Change booking' : 'Book a charger';
   $('bk-who').value = s ? s.who : PEOPLE[0].id;
   $('bk-charger').value = s ? s.charger : chargerId;
+  fillDrives((s && s.drive && drives().some(d => d.id === s.drive && d.charger === s.charger)) ? s.drive : driveFor($('bk-charger').value));
+  /* A new booking asks for a fresh battery level; changing a booking keeps the last one. */
+  const c = s ? cars[s.who] : null;
+  $('bk-soc').value = (c && typeof c.soc === 'number') ? Math.round(c.soc) : '';
+  socHint();
   $('bk-night').value = s ? s.date : date;
   $('bk-start').value = s ? s.start : CHEAP[0];
   $('bk-end').value = s ? s.end : CHEAP[1];
@@ -712,8 +749,12 @@ function saveError(e){
 async function submitBook(ev){
   ev.preventDefault();
   const err = $('bk-err'); err.textContent = '';
-  const rec = {who:$('bk-who').value, charger:$('bk-charger').value, date:$('bk-night').value,
+  const rec = {who:$('bk-who').value, charger:$('bk-charger').value, drive:$('bk-drive').value, date:$('bk-night').value,
                start:$('bk-start').value, end:$('bk-end').value};
+  const socRaw = $('bk-soc').value.trim(), soc = Number(socRaw);
+  if (socRaw === '' || !Number.isFinite(soc) || soc < 0 || soc > 100){ err.textContent = 'Enter the battery level now, from 0 to 100.'; return; }
+  const dv = drives().find(x => x.id === rec.drive);
+  if (!dv || dv.charger !== rec.charger){ err.textContent = 'Pick a driveway that ' + charger(rec.charger).name + ' reaches.'; return; }
   if (!rec.date || !rec.start || !rec.end){ err.textContent = 'Fill in the night, start and finish.'; return; }
   const sp = span(rec.start, rec.end);
   if (sp[1] <= sp[0]){ err.textContent = 'A booking cannot run past midday. Split it into two bookings, one each side of midday.'; return; }
@@ -733,9 +774,13 @@ async function submitBook(ev){
     const col = db.collection('sessions');
     await (editing ? col.doc(editing) : col.doc()).set(rec);
     $('dlg-book').close();
+    const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ', ' + rec.start + ' to ' + rec.end + '.'];
+    try { await db.doc('cars/' + rec.who).set({soc: Math.round(soc), updatedAt: new Date().toISOString()}); }
+    catch (e1) { msgs.push('The battery level did not save. Tap the battery tile to set it.'); }
     if (rec.date === currentNight()){
-      try { note(await autoPark(rec.who, rec.charger)); } catch (e2) { note('Booked, but the driveway space did not update. Pick it by hand.'); }
+      try { msgs.push(await autoPark(rec.who, rec.drive)); } catch (e2) { msgs.push('The driveway space did not update. Pick it by hand.'); }
     }
+    note(msgs.filter(Boolean).join(' '));
   } catch (e) { err.textContent = saveError(e); }
   $('bk-save').disabled = false;
 }
@@ -846,7 +891,10 @@ function wire(){
     const b = e.target.closest('button[data-s]'); if (!b) return;
     $('bk-start').value = b.dataset.s; $('bk-end').value = b.dataset.e; showEnergy();
   });
-  ['bk-start','bk-end','bk-charger','bk-who'].forEach(id => $(id).addEventListener('input', showEnergy));
+  ['bk-start','bk-end','bk-who'].forEach(id => $(id).addEventListener('input', showEnergy));
+  $('bk-who').addEventListener('input', socHint);
+  $('bk-drive').addEventListener('input', syncFromDrive);
+  $('bk-charger').addEventListener('input', syncFromCharger);
   $('form-park').addEventListener('submit', submitPark);
   $('pk-cancel').addEventListener('click', () => $('dlg-park').close());
   $('pk-who').addEventListener('input', () => { const r = parking[$('pk-who').value]; $('pk-leave').value = (r && r.leave) || ''; });

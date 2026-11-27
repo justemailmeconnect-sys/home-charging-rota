@@ -23,7 +23,7 @@ It is published as a Claude artifact. Shared data lives in the artifact's built-
 | `house/powerwall` | `{ soc, updatedAt }` |
 | `house/layout` | `{ drives: [{ id, name, spaces, charger }] }` |
 | `parking/{personId}` | `{ drive, slot, leave, updatedAt }` – slot 0 is nearest the road |
-| `sessions/{id}` | `{ who, charger, date, start, end, updatedAt }` |
+| `sessions/{id}` | `{ who, charger, drive, date, start, end, updatedAt }` |
 
 A "night" runs midday to midday. A session's `date` is the day the night starts, so a 02:00 booking belongs to the evening before.
 
@@ -31,7 +31,9 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 
 - Two bookings cannot overlap on one charger, and one car cannot hold both chargers at once.
 - The charger cable reaches the garage-end space and the one behind it on each drive.
-- Booking a charger for tonight places that person in a free charging space on the matching drive. It never moves anyone else.
+- A booking asks for the car's battery level now, the driveway and the charger. Saving it also updates that car's battery tile.
+- Each charger's cable only reaches its own driveway, so the driveway and charger pickers stay matched.
+- Booking a charger for tonight places that person in a free charging space on the chosen driveway. It never moves anyone else.
 - A car is flagged "Blocked in" when someone nearer the road leaves later or has no leaving time.
 
 ## People, cars and chargers
