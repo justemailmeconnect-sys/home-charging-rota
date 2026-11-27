@@ -145,6 +145,15 @@ button.unit:hover{background:var(--solid)}
 .unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
+/* first-open name picker */
+.names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.name-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);
+  background:#fff;text-align:left;min-width:0}
+.name-opt b{display:inline-flex;align-items:center;gap:6px;font-size:15px}
+.name-opt b i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.name-opt span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.name-opt[aria-checked="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.name-opt:disabled{opacity:.45;cursor:default}
 /* evening prompt: from 22:00, someone low and a charger still free tonight */
 .nudge{padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(255,236,214,.78)}
 .nudge h2{font-size:16px}
@@ -372,6 +381,19 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   </form>
 </dialog>
 
+<dialog id="dlg-me" aria-labelledby="me-title">
+  <form id="form-me">
+    <h3 id="me-title">Who are you?</h3>
+    <p class="muted small" style="margin:0">Pick your name. This is set once for your account and cannot be changed afterwards, so whenever you open the rota you are signed in as this person.</p>
+    <div class="names" id="me-names" role="radiogroup" aria-labelledby="me-title"></div>
+    <p class="small" id="me-confirm" style="margin:0;font-weight:600"></p>
+    <p class="err" id="me-err" role="alert"></p>
+    <div class="actions">
+      <button class="btn primary" type="submit" id="me-save" disabled>That's me</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlg-soc" aria-labelledby="soc-title">
   <form id="form-soc">
     <h3 id="soc-title">Battery level</h3>
@@ -525,6 +547,9 @@ let myId = null;       // this viewer's opaque id; their bookings live in bookin
 let amOwner = false;   // only the rota's owner can change or remove a booking once made
 let legacy = [];       // older bookings stored one per document under sessions/
 let bookingDocs = {};  // viewer id -> {bookingId: booking} from bookings/{viewer id}
+let members = {};      // viewer id -> person id, from members/{viewer id}: who each account is, set once
+let me = null;         // the person this viewer picked, or null before they pick
+let membersLoaded = false, welcomed = false, mePick = null;
 let socFor = null;
 
 /* Bookings come from two places: each person's own document under bookings/ (only they and the
@@ -587,7 +612,8 @@ function tonightFor(pid){
 function renderSummary(){
   const box = $('summary'); box.replaceChildren();
   const hr = new Date().getHours();
-  $('greeting').textContent = hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  $('greeting').textContent = (hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') +
+    (me ? ', ' + person(me).name : '');
   $('top-date').textContent = nice(new Date());
   const night = currentNight(), n = nowOff();
   const tonight = sessions.filter(s => s.date === night);
@@ -842,8 +868,8 @@ function renderNudge(){
     h('h2', {text: low.length === 1 ? low[0].name + ' should charge tonight' : 'Low batteries and a free charger tonight'}),
     h('p', {text: names + (low.length === 1 ? ' is' : ' are') + ' low and nobody has booked ' +
       free.map(c => c.name).join(' or ') + ' tonight. It runs ' + CHEAP[0] + ' to ' + CHEAP[1] + '.'}),
-    h('div', {class:'btns'}, ...low.slice(0, free.length * 2).map(p =>
-      h('button', {class:'btn primary', type:'button', text:'Book ' + p.name + ' on ' + free[0].name,
+    h('div', {class:'btns'}, ...low.filter(p => amOwner || p.id === me).slice(0, free.length * 2).map(p =>
+      h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book yourself' : 'Book ' + p.name) + ' on ' + free[0].name,
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
 function render(){
@@ -893,12 +919,13 @@ function openBook(s, date, chargerId, opts){
   $('bk-title').textContent = s ? 'Change booking' : quick
     ? 'Book ' + charger(chargerId).name + (date === currentNight() ? ' tonight' : ' for ' + nice(parseYmd(date))) : 'Book a charger';
   $('bk-where').hidden = !!quick; $('bk-when').hidden = !!quick;
-  $('bk-who').value = s ? s.who : (opts && opts.who) || PEOPLE[0].id;
+  $('bk-who').value = s ? s.who : (opts && opts.who) || me || PEOPLE[0].id;
+  $('bk-who').disabled = !amOwner && !!me;
   $('bk-charger').value = s ? s.charger : chargerId;
   fillDrives((s && s.drive && drives().some(d => d.id === s.drive && d.charger === s.charger)) ? s.drive : driveFor($('bk-charger').value));
-  /* A new booking asks for a fresh battery level; changing a booking keeps the last one. */
-  const c = s ? cars[s.who] : null;
-  $('bk-soc').value = (c && typeof c.soc === 'number') ? Math.round(c.soc) : '';
+  /* Prefill the battery level only when it was entered in the last few hours; otherwise ask afresh. */
+  const c = cars[$('bk-who').value], fresh = c && typeof c.soc === 'number' && Date.now() - Date.parse(c.updatedAt) < 4 * 3600e3;
+  $('bk-soc').value = (s || fresh) && c && typeof c.soc === 'number' ? Math.round(c.soc) : '';
   socHint();
   $('bk-night').value = s ? s.date : date;
   $('bk-night').min = amOwner ? '' : currentNight();
@@ -917,6 +944,8 @@ async function submitBook(ev){
   ev.preventDefault();
   const err = $('bk-err'); err.textContent = '';
   if (!myId){ err.textContent = 'Sign in to Claude to book a charger.'; return; }
+  if (!amOwner && !me){ err.textContent = 'Pick your name first.'; openWhoAmI(); return; }
+  if (!amOwner && !editing && $('bk-who').value !== me){ err.textContent = 'You can only book for yourself.'; return; }
   const rec = {who:$('bk-who').value, charger:$('bk-charger').value, drive:$('bk-drive').value, date:$('bk-night').value,
                start:CHEAP[0], end:CHEAP[1]};
   const socRaw = $('bk-soc').value.trim(), soc = Number(socRaw);
@@ -974,7 +1003,7 @@ function openPark(d, slot){
   PEOPLE.forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car})));
   if (cur) sel.append(h('option', {value:'', text:'Nobody (empty this space)'}));
   const firstFree = PEOPLE.find(p => !parking[p.id]) || PEOPLE[0];
-  sel.value = cur ? cur.id : firstFree.id;
+  sel.value = cur ? cur.id : (me && !parking[me] ? me : firstFree.id);
   $('pk-leave').value = (parking[sel.value] && parking[sel.value].leave) || '';
   $('pk-err').textContent = '';
   $('dlg-park').showModal();
@@ -1030,16 +1059,54 @@ async function submitLayout(ev){
 }
 
 /* ---------- battery dialog ---------- */
-function openSoc(pid){
+function openSoc(pid, opts){
   socFor = pid;
+  const welcome = !!(opts && opts.welcome);
   const isPw = pid === 'powerwall';
   const p = isPw ? {name:'Powerwall', car:'Home battery, ' + POWERWALL_KWH + ' kWh'} : person(pid);
   const c = isPw ? powerwall : cars[pid];
   const v = (c && typeof c.soc === 'number') ? Math.round(c.soc) : 50;
-  $('soc-title').textContent = isPw ? 'Powerwall level' : p.name + "'s battery";
+  $('soc-title').textContent = welcome ? 'Hi ' + p.name + ', what is your charge now?' : isPw ? 'Powerwall level' : p.name + "'s battery";
+  $('soc-cancel').textContent = welcome ? 'Not now' : 'Cancel';
   $('soc-car').textContent = p.car;
   $('soc-range').value = v; $('soc-num').value = v; $('soc-err').textContent = '';
   $('dlg-soc').showModal();
+}
+/* ---------- who is this viewer: picked once, then fixed ---------- */
+function openWhoAmI(){
+  if ($('dlg-me').open) return;
+  mePick = null;
+  const box = $('me-names'); box.replaceChildren();
+  const taken = new Set(Object.keys(members).filter(uid => uid !== myId).map(uid => members[uid]));
+  PEOPLE.forEach(p => box.append(h('button', {class:'name-opt', type:'button', role:'radio', 'aria-checked':'false',
+      style:'--who:' + p.color, disabled: taken.has(p.id) ? '' : null,
+      onclick: () => {
+        mePick = p.id;
+        box.querySelectorAll('.name-opt').forEach(b => b.setAttribute('aria-checked', b.dataset.p === p.id ? 'true' : 'false'));
+        $('me-confirm').textContent = 'You will always be ' + p.name + ' (' + p.car + ') on this account.';
+        $('me-save').disabled = false;
+      }, 'data-p': p.id},
+    h('b', {}, h('i'), p.name), h('span', {text: taken.has(p.id) ? 'Already taken' : p.car}))));
+  $('me-confirm').textContent = ''; $('me-err').textContent = ''; $('me-save').disabled = true;
+  $('dlg-me').showModal();
+}
+async function submitMe(ev){
+  ev.preventDefault();
+  if (!mePick || !myId) return;
+  const taken = Object.keys(members).some(uid => uid !== myId && members[uid] === mePick);
+  if (taken){ $('me-err').textContent = person(mePick).name + ' has just been picked by someone else. Pick your own name.'; openWhoAmIRefresh(); return; }
+  $('me-save').disabled = true;
+  try {
+    await db.doc('members/' + myId).set({person: mePick, at: new Date().toISOString()});
+    me = mePick; $('dlg-me').close(); render(); welcome();
+  } catch (e) { $('me-err').textContent = saveError(e); $('me-save').disabled = false; }
+}
+function openWhoAmIRefresh(){ $('dlg-me').close(); openWhoAmI(); }
+/* The first thing after opening: ask for this person's charge level, once per visit. */
+function welcome(){
+  if (welcomed || !me || !canWrite) return;
+  welcomed = true;
+  if (!$('dlg-book').open && !$('dlg-park').open && !$('dlg-layout').open) openSoc(me, {welcome:true});
 }
 async function submitSoc(ev){
   ev.preventDefault();
@@ -1075,6 +1142,8 @@ function wire(){
     drawLayoutRows();
   });
   $('form-soc').addEventListener('submit', submitSoc);
+  $('form-me').addEventListener('submit', submitMe);
+  $('dlg-me').addEventListener('cancel', e => e.preventDefault());   // picking a name cannot be skipped
   $('soc-cancel').addEventListener('click', () => $('dlg-soc').close());
   $('soc-range').addEventListener('input', () => { $('soc-num').value = $('soc-range').value; });
   $('soc-num').addEventListener('input', () => { $('soc-range').value = $('soc-num').value; });
@@ -1150,6 +1219,18 @@ async function init(){
     const next = {};
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
     bookingDocs = next; combineSessions(); got(snap); render();
+  }, fail);
+  db.collection('members').onSnapshot(snap => {
+    const next = {};
+    snap.docs.forEach(d => { const v = d.data(); if (v && person(v.person)) next[d.id] = v.person; });
+    members = next; me = (myId && members[myId]) || null;
+    got(snap); render();
+    if (snap.metadata && snap.metadata.fromCache) return;
+    if (!membersLoaded){
+      membersLoaded = true;
+      /* Opening dialogs (not writing) from here: pick a name the first time, otherwise ask for the charge level. */
+      if (!me && canWrite && myId) setTimeout(openWhoAmI); else setTimeout(welcome);
+    }
   }, fail);
   setInterval(() => { if (!document.hidden) render(); }, 60000);
 }
