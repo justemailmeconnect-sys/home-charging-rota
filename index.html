@@ -102,21 +102,25 @@ button.car:hover{background:var(--solid)}
 .btn.danger{color:var(--crit)}
 .btn:disabled{opacity:.5;cursor:default}
 
-/* driveway */
-.drives{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.drive{background:var(--tile);border:1px solid var(--stroke);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.drive h3{font-size:16px;overflow-wrap:anywhere}
-.end{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);text-align:center;font-weight:700}
-.space{min-height:78px;width:100%;border-radius:16px;border:1.5px dashed rgba(45,34,24,.38);background:rgba(255,255,255,.28);padding:9px 11px;
-  text-align:left;display:flex;flex-direction:column;gap:2px;justify-content:center;min-width:0}
-button.space:hover{background:rgba(255,255,255,.6)}
-.space.taken{border:1px solid rgba(255,255,255,.4);background:var(--who);color:#fff;box-shadow:0 6px 16px rgba(40,25,10,.2)}
-button.space.taken:hover{background:var(--who);filter:brightness(1.08)}
-.space .pname{font-size:17px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
-.space .meta{font-size:12.5px;font-weight:600}
-.space .flag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:#fff;color:#a3161c;
-  border-radius:999px;padding:1px 8px;align-self:flex-start;margin-top:3px}
-.space.blocked{outline:3px solid var(--crit);outline-offset:1px}
+/* driveway: no boxes, just each drive as a column of top-down car outlines, garage at the top */
+.drives{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 18px}
+.drive{display:flex;flex-direction:column;gap:2px;min-width:0}
+.drive h3{font-size:15px;overflow-wrap:anywhere}
+.end{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;padding:2px 6px}
+.space{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:4px 6px;border:0;
+  border-radius:12px;background:transparent;text-align:left;min-width:0}
+button.space:hover{background:rgba(255,255,255,.45)}
+.car-art{width:30px;height:auto;display:block}
+.car-art .body{fill:var(--who);stroke:rgba(0,0,0,.28);stroke-width:1}
+.car-art .glass{fill:rgba(255,255,255,.6)}
+.space.free .car-art .body{fill:rgba(255,255,255,.35);stroke:var(--muted);stroke-width:1.3;stroke-dasharray:3 2.5}
+.space.free .car-art .glass{display:none}
+.space.blocked .car-art .body{stroke:var(--crit);stroke-width:2.6}
+.space .info{display:flex;flex-direction:column;gap:1px;min-width:0}
+.space .pname{font-size:15px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.space .meta{font-size:12px;font-weight:600;color:var(--muted)}
+.space .tag{font-size:11.5px;font-weight:700;color:var(--good)}
+.space .flag{font-size:11.5px;font-weight:700;color:var(--crit)}
 
 /* tonight: one drawn wall charger per unit */
 .units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -702,6 +706,19 @@ function renderNights(){
   for (let i = 0; i < shownNights; i++) box.append(nightCard(ymd(addDays(first, i))));
   $('more-nights').hidden = shownNights >= MAX_NIGHTS;
 }
+/* A car seen from above, nose towards the garage. */
+function carArt(){
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const svg = el('svg', {viewBox:'0 0 40 72', class:'car-art', 'aria-hidden':'true'});
+  svg.append(
+    el('ellipse', {cx:'5', cy:'24', rx:'2.6', ry:'1.8', class:'body'}),
+    el('ellipse', {cx:'35', cy:'24', rx:'2.6', ry:'1.8', class:'body'}),
+    el('path', {class:'body', d:'M9 6 C10 2 30 2 31 6 L33.5 19 C35 28 35 50 34 60 C33 69 7 69 6 60 C5 50 5 28 6.5 19 Z'}),
+    el('path', {class:'glass', d:'M10.5 22 C15 18 25 18 29.5 22 L27.5 31 C23.5 29 16.5 29 12.5 31 Z'}),
+    el('path', {class:'glass', d:'M12.5 53 C16.5 55 23.5 55 27.5 53 L28.5 59 C24 62 16 62 11.5 59 Z'}));
+  return svg;
+}
 function renderDrive(){
   const box = $('drives'); box.replaceChildren();
   const sum = $('drive-summary'); sum.replaceChildren();
@@ -712,8 +729,8 @@ function renderDrive(){
   ds.forEach(d => {
     const col = h('div', {class:'drive'},
       h('h3', {text:d.name}),
-      h('span', {class:'muted small', text: d.charger ? charger(d.charger).name + ' charger' : 'No charger'}),
-      h('div', {class:'end', text: d.charger ? 'Garage and charger' : 'Garage'}));
+      h('span', {class:'muted small', text: d.charger ? charger(d.charger).name : 'No charger'}),
+      h('div', {class:'end', text: d.charger ? 'Garage \u00b7 charger' : 'Garage'}));
     const here = [];
     for (let slot = 0; slot < d.spaces; slot++){
       const p = occupant(d.id, slot);
@@ -726,22 +743,22 @@ function renderDrive(){
     for (let slot = d.spaces - 1; slot >= 0; slot--){
       const p = occupant(d.id, slot);
       const isBlocked = p && blocked.some(b => b.car.id === p.id);
-      const attrs = {class:'space' + (p ? ' taken' : '') + (isBlocked ? ' blocked' : ''), type: canWrite ? 'button' : null,
+      const attrs = {class:'space' + (p ? ' taken' : ' free') + (isBlocked ? ' blocked' : ''), type: canWrite ? 'button' : null,
         style: p ? '--who:' + p.color : null, onclick: canWrite ? () => openPark(d, slot) : null,
         'aria-label': d.name + ', space ' + (slot + 1) + ' from the road, ' + (p ? p.name : 'free')};
-      const el = h(canWrite ? 'button' : 'div', attrs);
+      const info = h('span', {class:'info'});
       if (p){
         const c = cars[p.id], soc = (c && typeof c.soc === 'number') ? Math.round(c.soc) + '%' : '';
         const lv = leaveLabel(parking[p.id], now);
-        el.append(h('span', {class:'pname', text:p.name}),
+        info.append(h('span', {class:'pname', text:p.name}),
           h('span', {class:'meta', text: [soc, lv || 'No leaving time'].filter(Boolean).join(' \u00b7 ')}));
-        if (chargeable(d, slot)) el.append(h('span', {class:'small', text:'Charging space'}));
-        if (isBlocked) el.append(h('span', {class:'flag', text:'Blocked in'}));
+        if (chargeable(d, slot)) info.append(h('span', {class:'tag', text:'Charging space'}));
+        if (isBlocked) info.append(h('span', {class:'flag', text:'Blocked in'}));
       } else {
-        el.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
-        if (canWrite) el.append(h('span', {class:'muted small', text:'Tap to park here'}));
+        info.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
+        if (canWrite) info.append(h('span', {class:'muted small', text:'Tap to park'}));
       }
-      col.append(el);
+      col.append(h(canWrite ? 'button' : 'div', attrs, carArt(), info));
     }
     col.append(h('div', {class:'end', text:'Road'}));
     box.append(col);
