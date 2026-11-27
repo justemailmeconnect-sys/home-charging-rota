@@ -23,6 +23,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
   font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
@@ -114,6 +115,16 @@ button.space.taken:hover{background:var(--who);filter:brightness(1.08)}
   border-radius:999px;padding:1px 8px;align-self:flex-start;margin-top:3px}
 .space.blocked{outline:3px solid var(--crit);outline-offset:1px}
 
+/* tonight: one drawn wall charger per unit */
+.units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.unit{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;border-radius:20px;background:var(--tile);
+  border:1px solid var(--stroke);text-align:center;min-width:0;box-shadow:0 4px 16px rgba(60,40,20,.08)}
+button.unit:hover{background:var(--solid)}
+.unit svg{width:84px;height:auto;display:block}
+.unit .uname{font-weight:700;font-size:16px}
+.unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
 /* calendar */
 .nights{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:900px){.nights{grid-template-columns:1fr 1fr}}
@@ -212,11 +223,8 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <h2 id="h-tonight">Charging tonight</h2>
       <span class="muted small" id="tonight-date"></span>
     </div>
-    <div class="key" style="margin-bottom:12px">
-      <span><i></i>Cheap rate 23:30 to 05:30</span>
-      <span>Each lane runs midday to midday</span>
-    </div>
-    <div id="tonight-night"></div>
+    <p class="muted small" style="margin:0 0 12px">Tap a free charger to book it for the cheap window, 23:30 to 05:30.</p>
+    <div class="units" id="units"></div>
   </section>
 
   <section class="glass" id="sec-cars" aria-labelledby="h-cars">
@@ -271,7 +279,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <label class="field">Battery now (%)
       <input type="number" id="bk-soc" min="0" max="100" step="1" inputmode="numeric" required>
     </label>
-    <div class="row">
+    <div class="row" id="bk-where">
       <label class="field">Driveway
         <select id="bk-drive"></select>
       </label>
@@ -279,24 +287,11 @@ input[type=range]{width:100%;accent-color:var(--ink)}
         <select id="bk-charger"></select>
       </label>
     </div>
-    <label class="field">Night of
+    <label class="field" id="bk-when">Night of
       <input type="date" id="bk-night" required>
-      <span class="muted small">A night runs midday to midday, so 02:00 belongs to the evening before.</span>
     </label>
-    <div class="presets" id="bk-presets">
-      <button class="btn" type="button" data-s="23:30" data-e="05:30">Whole cheap window</button>
-      <button class="btn" type="button" data-s="23:30" data-e="02:30">First half</button>
-      <button class="btn" type="button" data-s="02:30" data-e="05:30">Second half</button>
-    </div>
-    <div class="row">
-      <label class="field">Start
-        <input type="time" id="bk-start" required>
-      </label>
-      <label class="field">Finish
-        <input type="time" id="bk-end" required>
-      </label>
-    </div>
-    <p class="muted small" id="bk-energy"></p>
+    <p class="muted small" id="bk-energy" style="margin:0"></p>
+    <p class="muted small" id="bk-lock" style="margin:0"></p>
     <p class="err" id="bk-err" role="alert"></p>
     <div class="actions">
       <button class="btn danger" type="button" id="bk-delete">Remove booking</button>
@@ -487,9 +482,35 @@ let shownNights = 14;   // upcoming nights listed after tonight
 const MAX_NIGHTS = 60;
 let canWrite = false;
 let db = null;
-let editing = null;    // session id being edited
+let editing = null;    // the booking being changed (owner only), or null for a new one
+let myId = null;       // this viewer's opaque id; their bookings live in bookings/{myId}
+let amOwner = false;   // only the rota's owner can change or remove a booking once made
+let legacy = [];       // older bookings stored one per document under sessions/
+let bookingDocs = {};  // viewer id -> {bookingId: booking} from bookings/{viewer id}
 let socFor = null;
 
+/* Bookings come from two places: each person's own document under bookings/ (only they and the
+   owner may write it, so nobody else can remove a booking) and older ones, one per document, under sessions/. */
+const skey = o => (o.uid || '') + '/' + o.id;
+const CUTOFF_DAYS = 15;
+function combineSessions(){
+  const cutoff = ymd(addDays(new Date(), -CUTOFF_DAYS)), out = legacy.slice();
+  Object.keys(bookingDocs).forEach(uid => {
+    const items = bookingDocs[uid];
+    Object.keys(items).forEach(id => {
+      const v = validSession(id, items[id]);
+      if (v && v.date >= cutoff){ v.uid = uid; out.push(v); }
+    });
+  });
+  sessions = out;
+}
+/* Rewrite one person's bookings document, dropping bookings older than the cutoff. */
+async function writeItems(uid, change){
+  const cutoff = ymd(addDays(new Date(), -CUTOFF_DAYS)), items = {}, cur = bookingDocs[uid] || {};
+  Object.keys(cur).forEach(k => { if (cur[k] && cur[k].date >= cutoff) items[k] = cur[k]; });
+  change(items);
+  await db.doc('bookings/' + uid).set({items: items});
+}
 function validSession(id, d){
   if (!d || !person(d.who) || !charger(d.charger)) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return null;
@@ -624,8 +645,9 @@ function nightCard(ds, opts){
     if (!list.length) slots.append(h('span', {class:'muted small', text:'Free'}));
     list.forEach(s => {
       const p = person(s.who);
-      slots.append(h(canWrite ? 'button' : 'span', {class:'slot', type: canWrite ? 'button' : null, style:'--who:' + p.color,
-          onclick: canWrite ? () => openBook(s) : null},
+      const tap = canWrite && amOwner;
+      slots.append(h(tap ? 'button' : 'span', {class:'slot', type: tap ? 'button' : null, style:'--who:' + p.color,
+          onclick: tap ? () => openBook(s) : null},
         h('span', {class:'dot'}), h('b', {text:p.name}),
         h('span', {text: s.start + ' to ' + s.end}),
         h('span', {class:'muted small', text: [driveName(s.drive), energy(s.start, s.end, rate(s.who, ch.id))].filter(Boolean).join(' \u00b7 ')})));
@@ -633,16 +655,48 @@ function nightCard(ds, opts){
     card.append(h('div', {class:'lane'},
       h('div', {class:'label'}, ch.name, h('small', {text: ch.kw + ' kW'})),
       track,
-      canWrite ? h('button', {class:'add', type:'button', 'aria-label':'Book ' + ch.name + ' for ' + nice(d) + ' night', text:'+',
+      (canWrite && myId && !list.length) ? h('button', {class:'add', type:'button', 'aria-label':'Book ' + ch.name + ' for ' + nice(d) + ' night', text:'+',
         onclick: () => openBook(null, ds, ch.id)}) : h('span'),
       h('span'), slots));
   });
   return card;
 }
+/* An original line drawing of a slim wall charger with its cable; the light shows green while charging. */
+function unitArt(live){
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const svg = el('svg', {viewBox:'0 0 90 130', 'aria-hidden':'true'});
+  svg.append(
+    el('rect', {x:'18', y:'6', width:'54', height:'84', rx:'14', fill:'var(--ink)'}),
+    el('rect', {x:'23', y:'11', width:'44', height:'74', rx:'10', fill:'var(--solid)'}),
+    el('rect', {x:'38', y:'24', width:'14', height:'3', rx:'1.5', fill: live ? 'var(--emerald)' : 'var(--track)'}),
+    el('path', {d:'M45 90 C45 112 20 104 22 120 C23 127 34 127 40 122', fill:'none', stroke:'var(--ink)', 'stroke-width':'4', 'stroke-linecap':'round'}),
+    el('rect', {x:'36', y:'114', width:'12', height:'14', rx:'4', fill:'var(--ink)', transform:'rotate(-35 42 121)'}));
+  return svg;
+}
 function renderTonight(){
-  const ds = currentNight(), d = parseYmd(ds);
+  const ds = currentNight(), d = parseYmd(ds), n = nowOff();
   $('tonight-date').textContent = nice(d) + ' into ' + nice(addDays(d, 1));
-  $('tonight-night').replaceChildren(nightCard(ds, {bare:true}));
+  const box = $('units'); box.replaceChildren();
+  CHARGERS.forEach(ch => {
+    const list = sessions.filter(s => s.date === ds && s.charger === ch.id).sort((a,b) => off(a.start) - off(b.start));
+    const live = list.find(s => { const sp = span(s.start, s.end); return sp[0] <= n && n < sp[1]; });
+    const dv = drives().find(x => x.charger === ch.id);
+    const free = !list.length, bookable = free && canWrite && myId && dv;
+    const tap = bookable || (!free && canWrite && amOwner);
+    const lines = [unitArt(!!live), h('span', {class:'uname', text:ch.name}),
+      h('span', {class:'muted small', text: ch.kw + ' kW' + (dv ? ' \u00b7 ' + dv.name : '')})];
+    if (free) lines.push(bookable ? h('span', {class:'cta', text:'Book tonight'}) : h('span', {class:'muted small', text:'Free tonight'}));
+    list.forEach(s => {
+      const p = person(s.who);
+      lines.push(h('span', {class:'who', style:'--who:' + p.color}, h('i'), p.name),
+        h('span', {class:'small', text: (live === s ? 'Charging now, until ' + s.end : s.start + ' to ' + s.end)}),
+        h('span', {class:'muted small', text: energy(s.start, s.end, rate(s.who, ch.id))}));
+    });
+    box.append(h(tap ? 'button' : 'div', {class:'unit', type: tap ? 'button' : null,
+      'aria-label': ch.name + ', ' + (free ? 'free tonight' : 'booked by ' + list.map(s => person(s.who).name).join(' and ')),
+      onclick: !tap ? null : free ? () => openBook(null, ds, ch.id, {quick:true}) : () => openBook(list[0])}, ...lines));
+  });
 }
 function renderNights(){
   const box = $('nights'); box.replaceChildren();
@@ -747,12 +801,15 @@ function socHint(){
   $('bk-soc').placeholder = (c && typeof c.soc === 'number') ? 'Last entered ' + Math.round(c.soc) + '%' : 'For example 40';
 }
 function showEnergy(){
-  const s = $('bk-start').value, e = $('bk-end').value, c = charger($('bk-charger').value);
-  $('bk-energy').textContent = (s && e && c) ? energy(s, e, rate($('bk-who').value, c.id)) : '';
+  const c = charger($('bk-charger').value);
+  $('bk-energy').textContent = c ? CHEAP[0] + ' to ' + CHEAP[1] + ', ' + energy(CHEAP[0], CHEAP[1], rate($('bk-who').value, c.id)) : '';
 }
-function openBook(s, date, chargerId){
-  editing = s ? s.id : null;
-  $('bk-title').textContent = s ? 'Change booking' : 'Book a charger';
+function openBook(s, date, chargerId, opts){
+  if (s && !amOwner) return;
+  editing = s || null;
+  const quick = !s && opts && opts.quick;
+  $('bk-title').textContent = s ? 'Change booking' : quick ? 'Book ' + charger(chargerId).name + ' tonight' : 'Book a charger';
+  $('bk-where').hidden = !!quick; $('bk-when').hidden = !!quick;
   $('bk-who').value = s ? s.who : PEOPLE[0].id;
   $('bk-charger').value = s ? s.charger : chargerId;
   fillDrives((s && s.drive && drives().some(d => d.id === s.drive && d.charger === s.charger)) ? s.drive : driveFor($('bk-charger').value));
@@ -761,9 +818,9 @@ function openBook(s, date, chargerId){
   $('bk-soc').value = (c && typeof c.soc === 'number') ? Math.round(c.soc) : '';
   socHint();
   $('bk-night').value = s ? s.date : date;
-  $('bk-start').value = s ? s.start : CHEAP[0];
-  $('bk-end').value = s ? s.end : CHEAP[1];
-  $('bk-delete').hidden = !s;
+  $('bk-night').min = amOwner ? '' : currentNight();
+  $('bk-delete').hidden = !(s && amOwner);
+  $('bk-lock').textContent = amOwner ? '' : 'Once saved, only the rota owner can change or remove this booking.';
   $('bk-err').textContent = '';
   showEnergy();
   $('dlg-book').showModal();
@@ -776,32 +833,32 @@ function saveError(e){
 async function submitBook(ev){
   ev.preventDefault();
   const err = $('bk-err'); err.textContent = '';
+  if (!myId){ err.textContent = 'Sign in to Claude to book a charger.'; return; }
   const rec = {who:$('bk-who').value, charger:$('bk-charger').value, drive:$('bk-drive').value, date:$('bk-night').value,
-               start:$('bk-start').value, end:$('bk-end').value};
+               start:CHEAP[0], end:CHEAP[1]};
   const socRaw = $('bk-soc').value.trim(), soc = Number(socRaw);
   if (socRaw === '' || !Number.isFinite(soc) || soc < 0 || soc > 100){ err.textContent = 'Enter the battery level now, from 0 to 100.'; return; }
   const dv = drives().find(x => x.id === rec.drive);
   if (!dv || dv.charger !== rec.charger){ err.textContent = 'Pick a driveway that ' + charger(rec.charger).name + ' reaches.'; return; }
-  if (!rec.date || !rec.start || !rec.end){ err.textContent = 'Fill in the night, start and finish.'; return; }
-  const sp = span(rec.start, rec.end);
-  if (sp[1] <= sp[0]){ err.textContent = 'A booking cannot run past midday. Split it into two bookings, one each side of midday.'; return; }
-  const clash = sessions.find(o => o.id !== editing && o.date === rec.date && o.charger === rec.charger && overlaps(sp, span(o.start, o.end)));
-  if (clash){
-    err.textContent = charger(rec.charger).name + ' is already booked by ' + person(clash.who).name + ' from ' + clash.start + ' to ' + clash.end + ' that night. Pick another time or charger.';
-    return;
-  }
-  const dbl = sessions.find(o => o.id !== editing && o.date === rec.date && o.who === rec.who && o.charger !== rec.charger && overlaps(sp, span(o.start, o.end)));
-  if (dbl){
-    err.textContent = person(rec.who).name + ' is already on ' + charger(dbl.charger).name + ' from ' + dbl.start + ' to ' + dbl.end + '. One car cannot use two chargers at once.';
-    return;
-  }
+  if (!rec.date){ err.textContent = 'Pick the night.'; return; }
+  if (!amOwner && rec.date < currentNight()){ err.textContent = 'That night has passed. Pick tonight or a later night.'; return; }
+  const ek = editing ? skey(editing) : '', sp = span(rec.start, rec.end);
+  const clash = sessions.find(o => skey(o) !== ek && o.date === rec.date && o.charger === rec.charger && overlaps(sp, span(o.start, o.end)));
+  if (clash){ err.textContent = charger(rec.charger).name + ' is already booked by ' + person(clash.who).name + ' that night.'; return; }
+  const dbl = sessions.find(o => skey(o) !== ek && o.date === rec.date && o.who === rec.who && overlaps(sp, span(o.start, o.end)));
+  if (dbl){ err.textContent = person(rec.who).name + ' already has ' + charger(dbl.charger).name + ' that night.'; return; }
   rec.updatedAt = new Date().toISOString();
   $('bk-save').disabled = true;
   try {
-    const col = db.collection('sessions');
-    await (editing ? col.doc(editing) : col.doc()).set(rec);
+    if (editing && !editing.uid) await db.collection('sessions').doc(editing.id).set(rec);
+    else if (editing) await writeItems(editing.uid, items => { items[editing.id] = rec; });
+    else {
+      const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await writeItems(myId, items => { items[id] = rec; });
+    }
     $('dlg-book').close();
-    const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ', ' + rec.start + ' to ' + rec.end + '.'];
+    const when = rec.date === currentNight() ? 'tonight' : nice(parseYmd(rec.date));
+    const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ' ' + (when === 'tonight' ? when : 'for ' + when) + ', ' + rec.start + ' to ' + rec.end + '.'];
     try { await db.doc('cars/' + rec.who).set({soc: Math.round(soc), updatedAt: new Date().toISOString()}); }
     catch (e1) { msgs.push('The battery level did not save. Tap the battery tile to set it.'); }
     if (rec.date === currentNight()){
@@ -812,9 +869,14 @@ async function submitBook(ev){
   $('bk-save').disabled = false;
 }
 async function deleteBook(){
-  if (!editing) return;
+  if (!editing || !amOwner) return;
+  const s = editing;
   $('bk-delete').disabled = true;
-  try { await db.collection('sessions').doc(editing).delete(); $('dlg-book').close(); }
+  try {
+    if (s.uid) await writeItems(s.uid, items => { delete items[s.id]; });
+    else await db.collection('sessions').doc(s.id).delete();
+    $('dlg-book').close();
+  }
   catch (e) { $('bk-err').textContent = saveError(e); }
   $('bk-delete').disabled = false;
 }
@@ -914,11 +976,7 @@ function wire(){
   $('form-book').addEventListener('submit', submitBook);
   $('bk-delete').addEventListener('click', deleteBook);
   $('bk-cancel').addEventListener('click', () => $('dlg-book').close());
-  $('bk-presets').addEventListener('click', e => {
-    const b = e.target.closest('button[data-s]'); if (!b) return;
-    $('bk-start').value = b.dataset.s; $('bk-end').value = b.dataset.e; showEnergy();
-  });
-  ['bk-start','bk-end','bk-who'].forEach(id => $(id).addEventListener('input', showEnergy));
+  $('bk-who').addEventListener('input', showEnergy);
   $('bk-who').addEventListener('input', socHint);
   $('bk-drive').addEventListener('input', syncFromDrive);
   $('bk-charger').addEventListener('input', syncFromCharger);
@@ -971,6 +1029,8 @@ async function init(){
   }
   canWrite = true;
   try { if (user && (await user.can('data.write')) === false) canWrite = false; } catch (e) {}
+  try { myId = user ? await user.id() : null; } catch (e) { myId = null; }
+  try { amOwner = user ? !!(await user.isOwner()) : false; } catch (e) { amOwner = false; }
   render();
   let settled = false;
   const slow = setTimeout(() => { if (!settled) banner('The shared rota cannot be reached yet. It will appear when the connection returns.'); }, 10000);
@@ -998,10 +1058,15 @@ async function init(){
   db.doc('house/powerwall').onSnapshot(snap => {
     powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
   }, fail);
-  const cutoff = ymd(addDays(new Date(), -15));
+  const cutoff = ymd(addDays(new Date(), -CUTOFF_DAYS));
   db.collection('sessions').where('date', '>=', cutoff).onSnapshot(snap => {
-    sessions = snap.docs.map(d => validSession(d.id, d.data())).filter(Boolean);
-    got(snap); render();
+    legacy = snap.docs.map(d => validSession(d.id, d.data())).filter(Boolean);
+    combineSessions(); got(snap); render();
+  }, fail);
+  db.collection('bookings').onSnapshot(snap => {
+    const next = {};
+    snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
+    bookingDocs = next; combineSessions(); got(snap); render();
   }, fail);
   setInterval(() => { if (!document.hidden) render(); }, 60000);
 }

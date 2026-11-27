@@ -4,7 +4,7 @@ A shared dashboard for a seven-car household with two Andersen chargers, two dri
 
 It shows:
 
-- **Charging tonight** – tonight's charger bookings, first thing on the page.
+- **Charging tonight** – a drawing of each charger. Tap a free one, pick your name and enter your battery level to book it for tonight.
 - **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
 - **Coming up** – the nights after tonight, for booking ahead, with the cheap-rate window shaded. Two weeks show at first; "Show more nights" reaches about two months.
@@ -27,13 +27,15 @@ It is published as a Claude artifact. Shared data lives in the artifact's built-
 | `house/powerwall` | `{ soc, updatedAt }` |
 | `house/layout` | `{ drives: [{ id, name, spaces, charger }] }` |
 | `parking/{personId}` | `{ drive, slot, leave, updatedAt }` – slot 0 is nearest the road |
-| `sessions/{id}` | `{ who, charger, drive, date, start, end, updatedAt }` |
+| `bookings/{viewerId}` | `{ items: { bookingId: { who, charger, drive, date, start, end, updatedAt } } }` – each person's own bookings |
+| `sessions/{id}` | `{ who, charger, date, start, end, updatedAt }` – older bookings, read only |
 
 A "night" runs midday to midday. A session's `date` is the day the night starts, so a 02:00 booking belongs to the evening before.
 
 ### Rules the page enforces
 
-- Two bookings cannot overlap on one charger, and one car cannot hold both chargers at once.
+- Every booking is the whole cheap window, 23:30 to 05:30. One booking per charger per night, and one charger per car per night.
+- Once made, a booking can only be changed or removed by the rota's owner. Each person's bookings sit in their own `bookings/{viewerId}` document. The artifact's access rules let only that person and the owner write it, so nobody else can remove a booking. The page itself only offers change and remove to the owner.
 - The charger cable reaches the garage-end space and the one behind it on each drive.
 - A booking asks for the car's battery level now, the driveway and the charger. Saving it also updates that car's battery tile.
 - Each charger's cable only reaches its own driveway, so the driveway and charger pickers stay matched.
@@ -51,3 +53,15 @@ The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's 
 - Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.
 - Live Powerwall level.
 - Running outside Claude. That needs hosting plus a database to replace the artifact's built-in one.
+
+## Access rules
+
+Publish with these capabilities so the booking lock holds:
+
+```json
+{"db": {"rules": [
+  {"path": "bookings", "read": "view", "write": "owner"},
+  {"path": "bookings/{self}", "read": "view", "write": "interact"},
+  {"path": "sessions", "write": "owner"}
+]}, "user": {}}
+```
