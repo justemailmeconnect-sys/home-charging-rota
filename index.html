@@ -396,8 +396,8 @@ let parking = {};       // person id -> {drive, slot, leave, updatedAt}
 let parkAt = null;      // {drive, slot}
 let lyDraft = [];
 const DEFAULT_LAYOUT = [
-  {id:'d1', name:'Driveway 1', spaces:2, charger:'andersen-1'},
-  {id:'d2', name:'Driveway 2', spaces:2, charger:'andersen-2'}
+  {id:'d1', name:'Powerwall side', spaces:2, charger:'andersen-1'},
+  {id:'d2', name:'Gym side', spaces:3, charger:'andersen-2'}
 ];
 function validDrives(doc){
   if (!doc || !Array.isArray(doc.drives)) return null;
