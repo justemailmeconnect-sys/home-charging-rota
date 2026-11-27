@@ -7,7 +7,7 @@ It shows:
 - **Charging tonight** – a drawing of each charger. Tap a free one, pick your name and enter your battery level to book it for tonight.
 - **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
-- **Coming up** – the nights after tonight, for booking ahead, with the cheap-rate window shaded. Two weeks show at first; "Show more nights" reaches about two months.
+- **Coming up** – the nights after tonight, each with the same charger pictures. Tap a free charger to book that night. Two weeks show at first; "Show more nights" reaches about two months.
 
 ## Menu
 
