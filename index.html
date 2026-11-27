@@ -16,6 +16,7 @@
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
+  --fill-high:var(--emerald); --fill-mid:#e3a80b; --fill-low:var(--crit);
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   color-scheme:light;
@@ -67,20 +68,25 @@ section.glass{padding:16px;scroll-margin-top:12px}
   background:var(--tile);border:1px solid var(--stroke);position:relative;overflow:hidden;min-width:0;
   box-shadow:0 4px 16px rgba(60,40,20,.08)}
 .car::before{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--who);
-  box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+  box-shadow:0 0 0 3px rgba(255,255,255,.7);z-index:2}
+.car.pw::before{display:none}
 button.car:hover{background:var(--solid)}
+.car > :not(.liquid){position:relative;z-index:1}
 .car .name{font-size:16px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;padding-right:22px}
 .car .soc{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
-.car .soc span{font-size:17px;font-weight:600;color:var(--muted)}
-.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px;background:var(--lvl)}
-.state{font-size:12.5px;font-weight:700}
+.car .soc span{font-size:17px;font-weight:600}
+/* Muted grey is too faint over the coloured fill, so secondary lines in a tile use ink and stay smaller instead. */
+.car .muted{color:var(--ink)}
+.state{font-size:12.5px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
 .state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
-.car.pw{background:linear-gradient(135deg,#14b088 0%,#0b7a5d 62%,#0a5f4a 100%);color:#fff;border-color:rgba(255,255,255,.35)}
-button.car.pw:hover{background:linear-gradient(135deg,#17bd92 0%,#0c8565 62%,#0a6650 100%)}
-.car.pw::before{display:none}
-.car.pw .muted,.car.pw .soc span{color:rgba(255,255,255,.86)}
-.car.pw .bar{background:rgba(255,255,255,.3)} .car.pw .bar i{background:#fff}
+/* The tile is a beaker: colour fills it from the bottom to the battery level (green, yellow or red by level),
+   with a gently moving wave on top. Kept translucent so the text stays readable over it. */
+.liquid{position:absolute;left:0;right:0;bottom:0;height:var(--fill);background:var(--liq);opacity:.42;z-index:0;pointer-events:none}
+.liquid::before,.liquid::after{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:10px;background:var(--liq);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q15 0 30 5 T60 5 T90 5 T120 5 V10 H0Z'/%3E%3C/svg%3E") 0 100% / 120px 10px repeat-x;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q15 0 30 5 T60 5 T90 5 T120 5 V10 H0Z'/%3E%3C/svg%3E") 0 100% / 120px 10px repeat-x}
+.liquid::after{opacity:.5;height:8px;-webkit-mask-position:60px 100%;mask-position:60px 100%}
+.liquid.full::before,.liquid.full::after{display:none}
 
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -161,7 +167,13 @@ form{display:flex;flex-direction:column;gap:12px}
 input[type=range]{width:100%;accent-color:var(--ink)}
 .lyrow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lyrow .wide{grid-column:1 / 3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
-@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s} html{scroll-behavior:smooth}}
+@keyframes slosh{to{-webkit-mask-position:120px 100%;mask-position:120px 100%}}
+@keyframes slosh2{to{-webkit-mask-position:-60px 100%;mask-position:-60px 100%}}
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  .liquid::before{animation:slosh 3.2s linear infinite}
+  .liquid::after{animation:slosh2 4.6s linear infinite}
+}
 </style>
 </head>
 <body>
@@ -316,7 +328,7 @@ const PEOPLE = [
   {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d'},
   {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed'},
   {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d'},
-  {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207'},
+  {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22},
   {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82'}
 ];
 const CHARGERS = [
@@ -328,6 +340,8 @@ const CHEAP = ['23:30','05:30'];
 const LOW = 30;
 const person = id => PEOPLE.find(p => p.id === id);
 const charger = id => CHARGERS.find(c => c.id === id);
+/* A car charges at the slower of its own limit (kw in PEOPLE, if set) and the charger's. */
+const rate = (pid, cid) => Math.min(charger(cid).kw, (person(pid) && person(pid).kw) || Infinity);
 
 /* ---------- time helpers: a "night" runs midday to midday ---------- */
 const pad = n => String(n).padStart(2,'0');
@@ -485,6 +499,14 @@ function renderSummary(){
   const low = PEOPLE.filter(p => cars[p.id] && typeof cars[p.id].soc === 'number' && cars[p.id].soc < LOW && !tonightFor(p.id).length);
   if (low.length) box.append(h('span', {class:'pill warn', text: 'Low with no slot tonight: ' + low.map(p => p.name).join(', ')}));
 }
+/* The coloured fill inside a battery tile; nothing when the level is unknown.
+   Over 70% green, 30% to 70% yellow, under 30% red. */
+function liquid(soc){
+  if (soc == null) return null;
+  const tone = soc > 70 ? 'high' : soc >= LOW ? 'mid' : 'low';
+  return h('span', {class:'liquid' + (soc >= 100 ? ' full' : ''), 'aria-hidden':'true',
+    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ')'});
+}
 function renderCars(){
   const box = $('cars'); box.replaceChildren();
   const n = nowOff();
@@ -492,14 +514,13 @@ function renderCars(){
     const c = powerwall;
     const known = c && typeof c.soc === 'number' && c.soc >= 0 && c.soc <= 100;
     const soc = known ? Math.round(c.soc) : null;
-    const lvl = !known ? 'var(--track)' : soc < 20 ? 'var(--crit)' : soc < 40 ? 'var(--warn)' : 'var(--good)';
-    box.append(h(canWrite ? 'button' : 'div', {class:'car pw', type: canWrite ? 'button' : null, style:'--who:var(--accent)',
+    box.append(h(canWrite ? 'button' : 'div', {class:'car pw', type: canWrite ? 'button' : null, style:'--who:var(--emerald)',
         'aria-label': 'Powerwall, ' + (known ? soc + ' percent' : 'level not set'),
         onclick: canWrite ? () => openSoc('powerwall') : null},
+      liquid(soc),
       h('span', {class:'name', text:'Powerwall'}),
       h('span', {class:'muted small', text:'Home battery, ' + POWERWALL_KWH + ' kWh'}),
       known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'\u2013'}),
-      h('span', {class:'bar'}, h('i', {style:'width:' + (known ? soc : 0) + '%;--lvl:' + lvl})),
       h('span', {class:'state muted', text: known ? 'About ' + (Math.round(soc*POWERWALL_KWH)/100).toFixed(1) + ' kWh stored' : 'Level not set'}),
       h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : '')})));
   }
@@ -515,14 +536,13 @@ function renderCars(){
     else if (next){ state = 'Booked ' + next.start + ' on ' + charger(next.charger).name; cls = 'booked'; }
     else if (known && soc < LOW){ state = 'Low, no slot tonight'; cls = 'low'; }
     else { state = 'No slot tonight'; cls = 'muted'; }
-    const lvl = !known ? 'var(--track)' : soc < 20 ? 'var(--crit)' : soc < 40 ? 'var(--warn)' : 'var(--good)';
     const tile = h(canWrite ? 'button' : 'div', {class:'car', type: canWrite ? 'button' : null, style:'--who:' + p.color,
         'aria-label': p.name + ', ' + p.car + ', ' + (known ? soc + ' percent' : 'level not set'),
         onclick: canWrite ? () => openSoc(p.id) : null},
+      liquid(soc),
       h('span', {class:'name', text:p.name}),
-      h('span', {class:'muted small', text:p.car}),
+      h('span', {class:'muted small', text: p.car + (p.kw ? ' \u00b7 ' + p.kw + ' kW' : '')}),
       known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'–'}),
-      h('span', {class:'bar'}, h('i', {style:'width:' + (known ? soc : 0) + '%;--lvl:' + lvl})),
       h('span', {class:'state ' + cls, text:state}),
       h('span', {class:'muted small', text: known ? (c.updatedAt ? 'Entered ' + ago(c.updatedAt) : 'Entered by hand') : (canWrite ? 'Tap to set level' : 'Level not set')})
     );
@@ -570,7 +590,7 @@ function renderNights(){
             onclick: canWrite ? () => openBook(s) : null},
           h('span', {class:'dot'}), h('b', {text:p.name}),
           h('span', {text: s.start + ' to ' + s.end}),
-          h('span', {class:'muted small', text: energy(s.start, s.end, ch.kw)})));
+          h('span', {class:'muted small', text: energy(s.start, s.end, rate(s.who, ch.id))})));
       });
       card.append(h('div', {class:'lane'},
         h('div', {class:'label'}, ch.name, h('small', {text: ch.kw + ' kW'})),
@@ -657,7 +677,7 @@ function fillSelects(){
 }
 function showEnergy(){
   const s = $('bk-start').value, e = $('bk-end').value, c = charger($('bk-charger').value);
-  $('bk-energy').textContent = (s && e && c) ? energy(s, e, c.kw) : '';
+  $('bk-energy').textContent = (s && e && c) ? energy(s, e, rate($('bk-who').value, c.id)) : '';
 }
 function openBook(s, date, chargerId){
   editing = s ? s.id : null;
@@ -814,7 +834,7 @@ function wire(){
     const b = e.target.closest('button[data-s]'); if (!b) return;
     $('bk-start').value = b.dataset.s; $('bk-end').value = b.dataset.e; showEnergy();
   });
-  ['bk-start','bk-end','bk-charger'].forEach(id => $(id).addEventListener('input', showEnergy));
+  ['bk-start','bk-end','bk-charger','bk-who'].forEach(id => $(id).addEventListener('input', showEnergy));
   $('form-park').addEventListener('submit', submitPark);
   $('pk-cancel').addEventListener('click', () => $('dlg-park').close());
   $('pk-who').addEventListener('input', () => { const r = parking[$('pk-who').value]; $('pk-leave').value = (r && r.leave) || ''; });
