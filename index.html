@@ -145,6 +145,19 @@ button.unit:hover{background:var(--solid)}
 .unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
+/* notes: short messages for the whole household */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.note-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.note-form textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:44px;padding:10px 12px;border-radius:14px;
+  border:1px solid var(--line);background:#fff}
+.notes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.note{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:var(--tile);border:1px solid var(--stroke)}
+.note-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.note-head b{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.note-head b i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.note-head .spacer{flex:1}
+.note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:12.5px;padding:4px 6px;border-radius:8px}
 /* first-open name picker */
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .name-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);
@@ -260,6 +273,20 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="glass nudge" id="nudge" role="status" hidden></div>
   </header>
 
+  <section class="glass" id="sec-notes" aria-labelledby="h-notes">
+    <div class="sec-head">
+      <h2 id="h-notes">Notes</h2>
+      <span class="muted small">Everyone sees these</span>
+    </div>
+    <form class="note-form" id="note-form">
+      <label class="sr" for="note-text">Write a note for everyone</label>
+      <textarea id="note-text" maxlength="280" rows="2" placeholder="Leave a note for everyone, e.g. I need the car by 7am"></textarea>
+      <button class="btn primary" type="submit" id="note-post">Post</button>
+    </form>
+    <p class="err" id="note-err" role="alert"></p>
+    <div class="notes" id="notes"></div>
+  </section>
+
   <section class="glass" id="sec-tonight" aria-labelledby="h-tonight">
     <div class="sec-head">
       <h2 id="h-tonight">Charging tonight</h2>
@@ -310,7 +337,8 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
-  <button type="button" data-go="sec-tonight" aria-current="true">Tonight</button>
+  <button type="button" data-go="sec-notes" aria-current="true">Notes</button>
+  <button type="button" data-go="sec-tonight">Tonight</button>
   <button type="button" data-go="sec-cars">Batteries</button>
   <button type="button" data-go="sec-drive">Driveway</button>
   <button type="button" data-go="sec-cal">Coming up</button>
@@ -550,6 +578,8 @@ let bookingDocs = {};  // viewer id -> {bookingId: booking} from bookings/{viewe
 let members = {};      // viewer id -> person id, from members/{viewer id}: who each account is, set once
 let me = null;         // the person this viewer picked, or null before they pick
 let membersLoaded = false, welcomed = false, mePick = null;
+let noteDocs = {};     // viewer id -> {noteId: {text, person, at}} from notes/{viewer id}; only they and the owner write it
+const NOTE_KEEP = 20, NOTE_DAYS = 14, NOTE_SHOW = 10;
 let socFor = null;
 
 /* Bookings come from two places: each person's own document under bookings/ (only they and the
@@ -873,7 +903,7 @@ function renderNudge(){
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
 function render(){
-  renderNudge();
+  renderNudge(); renderNotes();
   renderDrive();
   $('cars-hint').hidden = !canWrite;
   renderSummary(); renderTonight(); renderCars(); renderNights();
@@ -1072,6 +1102,57 @@ function openSoc(pid, opts){
   $('soc-range').value = v; $('soc-num').value = v; $('soc-err').textContent = '';
   $('dlg-soc').showModal();
 }
+/* ---------- notes ---------- */
+function renderNotes(){
+  const cutoff = Date.now() - NOTE_DAYS * 86400e3, all = [];
+  Object.keys(noteDocs).forEach(uid => {
+    const items = noteDocs[uid] || {};
+    Object.keys(items).forEach(id => {
+      const n = items[id], t = n && Date.parse(n.at);
+      if (n && typeof n.text === 'string' && n.text.trim() && person(n.person) && t > cutoff) all.push({uid, id, text:n.text.slice(0, 280), person:n.person, t});
+    });
+  });
+  all.sort((a,b) => b.t - a.t);
+  const box = $('notes'); box.replaceChildren();
+  if (!all.length) box.append(h('p', {class:'muted small', style:'margin:0', text:'No notes yet.'}));
+  all.slice(0, NOTE_SHOW).forEach(n => {
+    const p = person(n.person), mine = n.uid === myId;
+    box.append(h('article', {class:'note'},
+      h('div', {class:'note-head'},
+        h('b', {style:'--who:' + p.color}, h('i'), p.name),
+        h('span', {class:'muted', text: ago(new Date(n.t).toISOString())}),
+        h('span', {class:'spacer'}),
+        (canWrite && (mine || amOwner)) ? h('button', {class:'rm', type:'button', text:'Remove', 'aria-label':'Remove note from ' + p.name,
+          onclick: () => removeNote(n)}) : null),
+      h('p', {text:n.text})));
+  });
+  const can = canWrite && myId && me;
+  $('note-text').disabled = !can; $('note-post').disabled = !can;
+  $('note-text').placeholder = can ? 'Leave a note for everyone, e.g. I need the car by 7am' : (canWrite ? 'Pick your name to post a note' : 'Sign in to post a note');
+}
+async function writeNotes(uid, change){
+  const cur = noteDocs[uid] || {}, ids = Object.keys(cur).sort((a,b) => Date.parse(cur[b].at) - Date.parse(cur[a].at));
+  const items = {}; ids.slice(0, NOTE_KEEP).forEach(k => { items[k] = cur[k]; });
+  change(items);
+  await db.doc('notes/' + uid).set({items: items});
+}
+async function postNote(ev){
+  ev.preventDefault();
+  const text = $('note-text').value.trim(); $('note-err').textContent = '';
+  if (!text || !me || !myId) return;
+  $('note-post').disabled = true;
+  try {
+    const id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await writeNotes(myId, items => { items[id] = {text: text.slice(0, 280), person: me, at: new Date().toISOString()}; });
+    $('note-text').value = '';
+  } catch (e) { $('note-err').textContent = saveError(e); }
+  $('note-post').disabled = false;
+}
+async function removeNote(n){
+  try { await writeNotes(n.uid, items => { delete items[n.id]; }); }
+  catch (e) { $('note-err').textContent = saveError(e); }
+}
+
 /* ---------- who is this viewer: picked once, then fixed ---------- */
 function openWhoAmI(){
   if ($('dlg-me').open) return;
@@ -1143,6 +1224,7 @@ function wire(){
   });
   $('form-soc').addEventListener('submit', submitSoc);
   $('form-me').addEventListener('submit', submitMe);
+  $('note-form').addEventListener('submit', postNote);
   $('dlg-me').addEventListener('cancel', e => e.preventDefault());   // picking a name cannot be skipped
   $('soc-cancel').addEventListener('click', () => $('dlg-soc').close());
   $('soc-range').addEventListener('input', () => { $('soc-num').value = $('soc-range').value; });
@@ -1165,7 +1247,7 @@ function wire(){
   }));
   if ('IntersectionObserver' in window){
     const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) setDock(e.target.id); }); }, {rootMargin:'-35% 0px -60% 0px'});
-    ['sec-tonight','sec-cars','sec-drive','sec-cal'].forEach(id => io.observe($(id)));
+    ['sec-notes','sec-tonight','sec-cars','sec-drive','sec-cal'].forEach(id => io.observe($(id)));
   }
   $('more-nights').addEventListener('click', () => { shownNights = Math.min(MAX_NIGHTS, shownNights + 14); renderNights(); });
 }
@@ -1219,6 +1301,11 @@ async function init(){
     const next = {};
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
     bookingDocs = next; combineSessions(); got(snap); render();
+  }, fail);
+  db.collection('notes').onSnapshot(snap => {
+    const next = {};
+    snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
+    noteDocs = next; got(snap); render();
   }, fail);
   db.collection('members').onSnapshot(snap => {
     const next = {};
