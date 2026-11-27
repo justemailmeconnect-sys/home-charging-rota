@@ -222,7 +222,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <linearGradient id="u-cable" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="var(--unit-cable)"/><stop offset=".5" stop-color="var(--unit-cable-hi)"/><stop offset="1" stop-color="var(--unit-cable)"/>
     </linearGradient>
-    <clipPath id="u-face-clip"><rect x="27" y="13" width="46" height="74" rx="11"/></clipPath>
+    <clipPath id="u-face-clip"><rect x="24.5" y="10.5" width="51" height="79" rx="13"/></clipPath>
     <filter id="u-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
     <filter id="u-led-blur" x="-100%" y="-300%" width="300%" height="700%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>
@@ -656,18 +656,19 @@ function unitArt(state, color){
   const cable = 'M50 100 C50 114 66 112 66 124 C66 133 54 130 47 126';
   /* fine vertical oak grain, with one gentle arch where the grain gathers */
   const grain = el('g', {'clip-path':'url(#u-face-clip)', stroke:'var(--unit-grain)', 'stroke-width':'.55', fill:'none'});
-  ['M30 13 C31 35 29 60 30.5 87', 'M34 13 C35.5 38 33 62 34.5 87', 'M38.5 13 C40 30 37.5 58 39 87', 'M43 13 C44 40 42 66 43.5 87',
-   'M57 13 C56 36 58.5 62 57 87', 'M61.5 13 C60.5 32 63 60 61.5 87', 'M66 13 C65 38 67.5 64 66 87', 'M70 13 C69.5 40 71 62 70 87',
-   'M47 87 C47 60 49 44 50 38 C51 44 53 60 53 87', 'M45 87 C45 62 47.5 40 50 32 C52.5 40 55 62 55 87'].forEach(d => grain.append(el('path', {d})));
+  ['M27.5 10 C28.5 35 26.5 62 28 90', 'M31 10 C32 35 30 60 31.5 90', 'M35 10 C36.5 38 34 62 35.5 90', 'M39.5 10 C41 30 38.5 58 40 90',
+   'M43.5 10 C44.5 40 42.5 66 44 90', 'M56.5 10 C55.5 36 58 62 56.5 90', 'M61 10 C60 32 62.5 60 61 90', 'M65.5 10 C64.5 38 67 64 65.5 90',
+   'M69.5 10 C69 40 70.5 62 69.5 90', 'M73 10 C72 36 74 62 73 90',
+   'M47 90 C47 60 49 44 50 38 C51 44 53 60 53 90', 'M45 90 C45 62 47.5 40 50 32 C52.5 40 55 62 55 90'].forEach(d => grain.append(el('path', {d})));
   svg.append(
     el('rect', {x:'22', y:'12', width:'60', height:'90', rx:'17', fill:'var(--unit-wall)', filter:'url(#u-soft)'}),   // shadow on the wall
     el('rect', {x:'20', y:'6', width:'60', height:'90', rx:'17', fill:'url(#u-body)'}),                               // body
     el('rect', {x:'20.5', y:'6.5', width:'59', height:'89', rx:'16.5', fill:'none', stroke:'rgba(255,255,255,.14)'}),
-    el('rect', {x:'27', y:'13', width:'46', height:'74', rx:'11', fill:'url(#u-face)'}),                            // oak front panel
+    el('rect', {x:'24.5', y:'10.5', width:'51', height:'79', rx:'13', fill:'url(#u-face)'}),                            // oak front panel
     grain,
-    el('rect', {x:'27', y:'13', width:'46', height:'74', rx:'11', fill:'url(#u-sheen)'}),
-    el('rect', {x:'39', y:'89.6', width:'22', height:'3', rx:'1.5', class:'glow', filter:'url(#u-led-blur)'}),     // status light
-    el('rect', {x:'40', y:'90', width:'20', height:'2.2', rx:'1.1', class:'led'}),
+    el('rect', {x:'24.5', y:'10.5', width:'51', height:'79', rx:'13', fill:'url(#u-sheen)'}),
+    el('rect', {x:'39', y:'91.1', width:'22', height:'3', rx:'1.5', class:'glow', filter:'url(#u-led-blur)'}),     // status light
+    el('rect', {x:'40', y:'91.5', width:'20', height:'2.2', rx:'1.1', class:'led'}),
     el('rect', {x:'44', y:'95', width:'12', height:'6', rx:'2.5', fill:'var(--unit-cable)'}),                       // cable gland
     el('path', {d:cable, fill:'none', stroke:'url(#u-cable)', 'stroke-width':'5', 'stroke-linecap':'round'}),        // cable
     el('path', {d:cable, class:'flow'}),
