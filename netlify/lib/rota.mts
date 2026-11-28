@@ -75,13 +75,15 @@ export const tokensForPerson = (person: string) => tokensWhere(d => d.person ===
 export const tokensForUids = (uids: string[]) => tokensWhere((_, id) => uids.includes(id))
 export const tokensExceptUid = (uid: string) => tokensWhere((_, id) => id !== uid)
 
-/* Send one notification to some phones; forget addresses that no longer work. */
+/* Send one notification to some phones; forget addresses that no longer work.
+   icon: the colour app icon shown in the notification. badge: a white-on-transparent silhouette for
+   the Android status bar, which draws only the shape (a full-colour icon there shows as a white square). */
 export async function push(targets: { uid: string; token: string }[], title: string, body: string, tag: string) {
   if (!targets.length) return 0
   const res = await app().messaging().sendEach(targets.map(t => ({
     token: t.token,
     notification: { title, body },
-    webpush: { notification: { icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/icon-192.png", tag }, fcmOptions: { link: APP_URL } },
+    webpush: { notification: { icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/badge-96.png", tag }, fcmOptions: { link: APP_URL } },
   })))
   await Promise.all(res.responses.map((r, i) => {
     const code = r.error && r.error.code
