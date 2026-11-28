@@ -78,7 +78,7 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 
 ## People, cars and chargers
 
-These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there. Each charger has a `finish` for its drawing: Andersen 1 is `walnut` (walnut front, stone body), Andersen 2 is `carbon` (carbon front, black body). Each person also has `model` (the top-down outline on the driveway: model3, enyaq, enyaq-coupe, mini, cayenne, taycan, drawn to real length and width) and `paint` (the car's real colour: Asif's Tesla blue, Zainab's red, the rest black).
+These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there. Next to each person's name is their car maker's badge (Tesla, Škoda, MINI, Porsche), picked from the car's `model` by `BRAND`. The marks are inlined from Simple Icons (CC0 drawings; the marks themselves are the makers' trademarks), and each is shown in that maker's colour on a small white disc. Each charger has a `finish` for its drawing: Andersen 1 is `walnut` (walnut front, stone body), Andersen 2 is `carbon` (carbon front, black body). Each person also has `model` (the top-down outline on the driveway: model3, enyaq, enyaq-coupe, mini, cayenne, taycan, drawn to real length and width) and `paint` (the car's real colour: Asif's Tesla blue, Zainab's red, the rest black).
 
 The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's Cayenne takes 22 kW, every other car 11 kW. Booking estimates use the slower of the car and the charger.
 
