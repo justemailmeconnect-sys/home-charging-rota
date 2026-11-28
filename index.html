@@ -680,7 +680,7 @@ const PEOPLE = [
   {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6', kw:11, kwh:75, model:'model3', paint:'#1f3f99'},
   {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c', kw:11, kwh:75, model:'model3', paint:'#b3121b'},
   {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d', kw:11, kwh:75, model:'model3', paint:BLACK},
-  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed', kw:11, kwh:77, model:'enyaq', paint:BLACK},
+  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq Coupé',          color:'#7c3aed', kw:11, kwh:77, model:'enyaq-coupe', paint:BLACK},
   {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d', kw:11, kwh:36.6, model:'mini', paint:BLACK},
   {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22, kwh:108, model:'cayenne', paint:BLACK},
   {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11, kwh:97, model:'taycan', paint:BLACK}
@@ -1135,6 +1135,8 @@ const CAR_SHAPES = {
   mini:    {L:39,   body:[[0,6],[1.2,7.8],[4,8.6],[9,8.9],[14,8.7],[25,8.7],[31,8.9],[36,8.4],[38.2,7.2],[39,5.6]], cabin:[13,32,7.2,7.0], roof:'contrast', lights:'round'},
   model3:  {L:47,   body:[[0,5],[1.4,7.4],[4.5,8.8],[9.5,9.3],[16,9.1],[28,9.2],[36,9.3],[42,8.8],[45.6,7.2],[47,5]], cabin:[14,40,7.6,6.6], roof:'glass', lights:'slim'},
   enyaq:   {L:46.5, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[25,9.4],[39,9.4],[44,9.1],[45.8,8.5],[46.5,7]], cabin:[11.5,41.5,7.9,7.9], roof:'rails', lights:'slim'},
+  /* Enyaq Coupé: same front, a full glass roof sloping down to a fastback that narrows at the rear. */
+  'enyaq-coupe': {L:46.7, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[24,9.4],[36,9.3],[42,8.9],[45.6,8],[46.7,6.4]], cabin:[11.5,42.5,7.9,6.2], roof:'glass', lights:'slim', fastback:true},
   cayenne: {L:49.3, body:[[0,6],[1.6,8.4],[5,9.6],[9.5,10],[16,9.5],[31,9.6],[38,10],[45,9.4],[48.2,7.9],[49.3,6]], cabin:[13,41.5,7.9,6.9], roof:'body', lights:'quad'},
   taycan:  {L:49.6, body:[[0,4.6],[1.4,7],[4.5,9.2],[9,10],[14,9],[25,8.8],[35,10],[42.5,9.7],[47.5,7.6],[49.6,5]], cabin:[15,38,6.6,5.6], roof:'glass', lights:'quad'}
 };
@@ -1165,7 +1167,12 @@ function carArt(p){
              el('path', {d: carOutline(c.body, cx), class:'body'}));
   if (!p){ svg.querySelectorAll('ellipse').forEach(e => e.remove()); return svg; }
   const cabin = carOutline([[y0, wf * .78], [y0 + 2.5, wf], [(y0 + y1) / 2, (wf + wr) / 2 + .2], [y1 - 2.5, wr], [y1, wr * .8]], cx);
-  if (c.roof === 'glass') svg.append(el('path', {d: cabin, class:'glass'}));
+  if (c.roof === 'glass'){
+    svg.append(el('path', {d: cabin, class:'glass'}));
+    /* a fastback shows a long sloping rear screen: a lighter band across the back of the glass */
+    if (c.fastback) svg.append(el('path', {d:'M' + (cx - wr + .6) + ' ' + (y1 - 7) + ' Q' + cx + ' ' + (y1 - 8.4) + ' ' + (cx + wr - .6) + ' ' + (y1 - 7), fill:'none', stroke:'rgba(255,255,255,.28)', 'stroke-width':'.6'}),
+                                  el('path', {d:'M' + (cx - wr * .8) + ' ' + (y1 + 1.2) + ' L' + (cx + wr * .8) + ' ' + (y1 + 1.2), stroke:'var(--edge)', 'stroke-width':'.5', fill:'none'}));
+  }
   else {
     const id = 'carclip' + (++carClip);
     svg.append(el('defs', {}, el('clipPath', {id}, el('path', {d: cabin}))),
