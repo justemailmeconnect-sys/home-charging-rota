@@ -484,6 +484,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <h2 id="h-cal">Coming up</h2>
       <span class="muted small">Book further ahead</span>
     </div>
+    <p class="muted small" id="ahead-limit" hidden></p>
     <div class="nights" id="nights"></div>
     <div class="actions" style="justify-content:center;margin-top:12px">
       <button class="btn" id="more-nights" type="button">Show more nights</button>
@@ -1062,6 +1063,8 @@ function unitArt(state, color, finish){
       el('ellipse', {cx:'87', cy:'300', rx:'12', ry:'3', fill:'rgba(255,255,255,.16)'})));
   return svg;
 }
+/* People (not the owner) may hold one booking for a later night at a time; tonight's booking does not count. */
+function advanceBooking(who){ const t = currentNight(); return sessions.filter(o => o.who === who && o.date > t).sort((a,b) => a.date < b.date ? -1 : 1)[0] || null; }
 /* One charger on one night: its picture, then who has it, or a button to book it. */
 function unitTile(ds, ch){
   const isTonight = ds === currentNight(), n = nowOff();
@@ -1069,7 +1072,8 @@ function unitTile(ds, ch){
   const live = isTonight ? list.find(s => { const sp = span(s.start, s.end); return sp[0] <= n && n < sp[1]; }) : null;
   const dv = drives().find(x => x.charger === ch.id);
   const inReach = amOwner || ds <= ymd(addDays(parseYmd(currentNight()), MAX_AHEAD_DAYS));
-  const free = !list.length, bookable = free && canWrite && myId && dv && inReach;
+  const ahead = !amOwner && me && ds > currentNight() ? advanceBooking(me) : null;   // already holding an advance booking
+  const free = !list.length, bookable = free && canWrite && myId && dv && inReach && !ahead;
   const mineToRelease = !free && !amOwner && canRelease(list[0]);
   const tap = bookable || (!free && canWrite && amOwner) || mineToRelease;
   const lines = [unitArt(live ? 'live' : free ? 'free' : 'booked', free ? null : person(list[0].who).color, ch.finish), h('span', {class:'uname', text:ch.name}),
@@ -1125,6 +1129,10 @@ function nightCard(ds){
     h('div', {class:'units compact'}, ...CHARGERS.map(ch => unitTile(ds, ch))));
 }
 function renderNights(){
+  const held = !amOwner && me ? advanceBooking(me) : null, lim = $('ahead-limit');
+  lim.hidden = !held;
+  lim.textContent = held ? 'You have your one booking ahead: ' + charger(held.charger).name + ' on ' + nice(parseYmd(held.date)) +
+    '. Release it if you want a different night. You can still book tonight on the day.' : '';
   const box = $('nights'); box.replaceChildren();
   const first = addDays(parseYmd(currentNight()), 1);
   for (let i = 0; i < shownNights; i++) box.append(nightCard(ymd(addDays(first, i))));
@@ -1527,6 +1535,11 @@ async function submitBook(ev){
   if (!amOwner && rec.date < currentNight()){ err.textContent = 'That night has passed. Pick tonight or a later night.'; return; }
   if (!amOwner && rec.date > ymd(addDays(parseYmd(currentNight()), MAX_AHEAD_DAYS))){
     err.textContent = 'You can book up to ' + MAX_AHEAD_DAYS + ' nights ahead.'; return; }
+  if (!amOwner && !editing && rec.date > currentNight()){
+    const held = advanceBooking(rec.who);
+    if (held){ err.textContent = 'You can only have one booking ahead at a time. You already have ' + charger(held.charger).name + ' on ' +
+      nice(parseYmd(held.date)) + '. Release that one first, or book tonight on the day.'; return; }
+  }
   if (!amOwner && !editing){
     /* Weeks run Monday to Sunday by the night's date. */
     const wk = weekOf(rec.date), had = sessions.filter(o => o.who === rec.who && weekOf(o.date) === wk);
