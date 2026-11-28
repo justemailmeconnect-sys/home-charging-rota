@@ -58,7 +58,7 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 
 ## People, cars and chargers
 
-These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there.
+These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them there. Each person also has `model` (the top-down outline on the driveway: model3, enyaq, mini, cayenne, taycan, drawn to real length and width) and `paint` (the car's real colour: Asif's Tesla blue, Zainab's red, the rest black).
 
 The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's Cayenne takes 22 kW, every other car 11 kW. Booking estimates use the slower of the car and the charger.
 

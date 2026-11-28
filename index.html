@@ -32,6 +32,7 @@
   --fill-high-ink:var(--ink); --fill-mid-ink:var(--ink); --fill-low-ink:var(--ink);
   /* the wall charger drawing: charcoal body, oak front panel, black cable */
   --unit-body:#2e2a27; --unit-body-hi:#4b4541; --unit-face:#cfa173; --unit-face-dk:#a9794d; --unit-grain:rgba(92,56,24,.3);
+  --car-glass:rgba(24,28,38,.82); --car-light:#fff8e8; --car-tail:#d23a2c; --car-roof:#f6f2ea;
   --unit-cable:#1e1c1a; --unit-cable-hi:#4a4643; --unit-led-idle:#f6f1e8; --unit-wall:rgba(60,40,20,.28);
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
@@ -136,14 +137,18 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .drive{display:flex;flex-direction:column;gap:2px;min-width:0}
 .drive h3{font-size:15px;overflow-wrap:anywhere}
 .end{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;padding:2px 6px}
-.space{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:4px 6px;border:0;
+.space{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:4px 6px;border:0;
   border-radius:12px;background:transparent;text-align:left;min-width:0}
-.car-art{width:30px;height:auto;display:block}
-.car-art .body{fill:var(--who);stroke:rgba(0,0,0,.28);stroke-width:1}
-.car-art .glass{fill:rgba(255,255,255,.6)}
-.space.free .car-art .body{fill:rgba(255,255,255,.35);stroke:var(--muted);stroke-width:1.3;stroke-dasharray:3 2.5}
-.space.free .car-art .glass{display:none}
-.space.blocked .car-art .body{stroke:var(--crit);stroke-width:2.6}
+.car-art{width:34px;height:auto;display:block;overflow:visible;justify-self:center}
+.car-art .body{fill:var(--paint);stroke:var(--edge);stroke-width:.45}
+.car-art .glass{fill:var(--car-glass)}
+.car-art .roof{fill:var(--paint);stroke:var(--edge);stroke-width:.35}
+.car-art .roof.contrast{fill:var(--car-roof)}
+.car-art .light{fill:var(--car-light);stroke:rgba(0,0,0,.3);stroke-width:.3}
+.car-art .tail{stroke:var(--car-tail);stroke-width:.7;stroke-linecap:round;fill:none}
+.car-art .line{stroke:var(--edge);stroke-width:.5;fill:none}
+.space.free .car-art .body{fill:rgba(255,255,255,.35);stroke:var(--muted);stroke-width:.55;stroke-dasharray:1.4 1.1}
+.space.blocked .car-art .body{stroke:var(--crit);stroke-width:1.2}
 .space.gone{opacity:.5}
 .space .info{display:flex;flex-direction:column;gap:1px;min-width:0}
 .space .pname{font-size:15px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
@@ -546,15 +551,17 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 </dialog>
 
 <script>
+const BLACK = '#1d1e21';
+/* model: top-down outline to draw on the driveway. paint: the car's real colour. */
 const PEOPLE = [
   /* kw: fastest AC charge the car takes. kwh: usable battery, for the "41% to 90%" estimates. Edit if a car differs. */
-  {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6', kw:11, kwh:75},
-  {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c', kw:11, kwh:75},
-  {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d', kw:11, kwh:75},
-  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed', kw:11, kwh:77},
-  {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d', kw:11, kwh:36.6},
-  {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22, kwh:108},
-  {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11, kwh:97}
+  {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6', kw:11, kwh:75, model:'model3', paint:'#1f3f99'},
+  {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c', kw:11, kwh:75, model:'model3', paint:'#b3121b'},
+  {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d', kw:11, kwh:75, model:'model3', paint:BLACK},
+  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq',                color:'#7c3aed', kw:11, kwh:77, model:'enyaq', paint:BLACK},
+  {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d', kw:11, kwh:36.6, model:'mini', paint:BLACK},
+  {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22, kwh:108, model:'cayenne', paint:BLACK},
+  {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11, kwh:97, model:'taycan', paint:BLACK}
 ];
 const CHARGERS = [
   {id:'andersen-1', name:'Andersen 1', kw:22},
@@ -976,17 +983,59 @@ function renderNights(){
   for (let i = 0; i < shownNights; i++) box.append(nightCard(ymd(addDays(first, i))));
   $('more-nights').hidden = shownNights >= MAX_NIGHTS;
 }
-/* A car seen from above, nose towards the garage. */
-function carArt(){
+/* Each car seen from above, nose towards the garage, drawn to its real length and width (decimetres).
+   body: half-widths down the car from the nose. cabin: [start, end, front half-width, rear half-width]. */
+const CAR_SHAPES = {
+  mini:    {L:39,   body:[[0,6],[1.2,7.8],[4,8.6],[9,8.9],[14,8.7],[25,8.7],[31,8.9],[36,8.4],[38.2,7.2],[39,5.6]], cabin:[13,32,7.2,7.0], roof:'contrast', lights:'round'},
+  model3:  {L:47,   body:[[0,5],[1.4,7.4],[4.5,8.8],[9.5,9.3],[16,9.1],[28,9.2],[36,9.3],[42,8.8],[45.6,7.2],[47,5]], cabin:[14,40,7.6,6.6], roof:'glass', lights:'slim'},
+  enyaq:   {L:46.5, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[25,9.4],[39,9.4],[44,9.1],[45.8,8.5],[46.5,7]], cabin:[11.5,41.5,7.9,7.9], roof:'rails', lights:'slim'},
+  cayenne: {L:49.3, body:[[0,6],[1.6,8.4],[5,9.6],[9.5,10],[16,9.5],[31,9.6],[38,10],[45,9.4],[48.2,7.9],[49.3,6]], cabin:[13,41.5,7.9,6.9], roof:'body', lights:'quad'},
+  taycan:  {L:49.6, body:[[0,4.6],[1.4,7],[4.5,9.2],[9,10],[14,9],[25,8.8],[35,10],[42.5,9.7],[47.5,7.6],[49.6,5]], cabin:[15,38,6.6,5.6], roof:'glass', lights:'quad'}
+};
+/* A smooth closed outline through mirrored half-width points (Catmull-Rom curves as Beziers). */
+function carOutline(pts, cx){
+  const P = pts.map(([y, w]) => [cx + w, y]).concat(pts.slice().reverse().map(([y, w]) => [cx - w, y])), n = P.length;
+  let d = 'M' + P[0][0] + ' ' + P[0][1];
+  for (let i = 0; i < n; i++){
+    const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n], f = v => v.toFixed(2);
+    d += ' C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(p1[1] + (p2[1] - p0[1]) / 6) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' +
+         f(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+  }
+  return d + 'Z';
+}
+let carClip = 0;
+/* p: the person whose car it is, or null for a free space (a dashed outline). */
+function carArt(p){
   const NS = 'http://www.w3.org/2000/svg';
-  const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
-  const svg = el('svg', {viewBox:'0 0 40 72', class:'car-art', 'aria-hidden':'true'});
-  svg.append(
-    el('ellipse', {cx:'5', cy:'24', rx:'2.6', ry:'1.8', class:'body'}),
-    el('ellipse', {cx:'35', cy:'24', rx:'2.6', ry:'1.8', class:'body'}),
-    el('path', {class:'body', d:'M9 6 C10 2 30 2 31 6 L33.5 19 C35 28 35 50 34 60 C33 69 7 69 6 60 C5 50 5 28 6.5 19 Z'}),
-    el('path', {class:'glass', d:'M10.5 22 C15 18 25 18 29.5 22 L27.5 31 C23.5 29 16.5 29 12.5 31 Z'}),
-    el('path', {class:'glass', d:'M12.5 53 C16.5 55 23.5 55 27.5 53 L28.5 59 C24 62 16 62 11.5 59 Z'}));
+  const el = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
+  const c = CAR_SHAPES[(p && p.model) || 'model3'], W = 22, cx = W / 2, scale = 34 / W;
+  const dark = p && p.paint === BLACK;
+  const svg = el('svg', {viewBox:'0 -1 ' + W + ' ' + (c.L + 2), width: String(W * scale), height: String((c.L + 2) * scale), class:'car-art',
+    style:'--paint:' + (p ? p.paint : 'transparent') + ';--edge:' + (dark ? 'rgba(255,255,255,.38)' : 'rgba(0,0,0,.32)') +
+      (dark ? ';--car-glass:rgba(98,110,134,.9)' : ''), 'aria-hidden':'true'});   /* lighter glass so windows show on a black car */
+  const [y0, y1, wf, wr] = c.cabin, mw = c.body[3][1];
+  svg.append(el('ellipse', {cx: String(cx - mw - .4), cy: String(y0 + 3), rx:'1.4', ry:'.9', class:'body'}),
+             el('ellipse', {cx: String(cx + mw + .4), cy: String(y0 + 3), rx:'1.4', ry:'.9', class:'body'}),
+             el('path', {d: carOutline(c.body, cx), class:'body'}));
+  if (!p){ svg.querySelectorAll('ellipse').forEach(e => e.remove()); return svg; }
+  const cabin = carOutline([[y0, wf * .78], [y0 + 2.5, wf], [(y0 + y1) / 2, (wf + wr) / 2 + .2], [y1 - 2.5, wr], [y1, wr * .8]], cx);
+  if (c.roof === 'glass') svg.append(el('path', {d: cabin, class:'glass'}));
+  else {
+    const id = 'carclip' + (++carClip);
+    svg.append(el('defs', {}, el('clipPath', {id}, el('path', {d: cabin}))),
+      el('path', {d: cabin, class:'roof' + (c.roof === 'contrast' ? ' contrast' : '')}),
+      el('g', {'clip-path':'url(#' + id + ')'}, el('rect', {x:'0', y: String(y0), width: String(W), height:'5.2', class:'glass'}),
+                                               el('rect', {x:'0', y: String(y1 - 3.6), width: String(W), height:'3.6', class:'glass'})));
+    if (c.roof === 'rails') svg.append(el('line', {x1: String(cx - wf + 1.3), y1: String(y0 + 6.5), x2: String(cx - wr + 1.3), y2: String(y1 - 4.5), class:'line'}),
+                                       el('line', {x1: String(cx + wf - 1.3), y1: String(y0 + 6.5), x2: String(cx + wr - 1.3), y2: String(y1 - 4.5), class:'line'}));
+  }
+  const wl = c.body[2][1];
+  if (c.lights === 'round') svg.append(el('circle', {cx: String(cx - wl + 2.2), cy:'2.4', r:'1.5', class:'light'}), el('circle', {cx: String(cx + wl - 2.2), cy:'2.4', r:'1.5', class:'light'}));
+  if (c.lights === 'slim') svg.append(el('path', {d:'M' + (cx - wl + .8) + ' 3 L' + (cx - wl + 4) + ' 1.8', class:'tail', style:'stroke:var(--car-light);stroke-width:.9'}),
+                                      el('path', {d:'M' + (cx + wl - .8) + ' 3 L' + (cx + wl - 4) + ' 1.8', class:'tail', style:'stroke:var(--car-light);stroke-width:.9'}));
+  if (c.lights === 'quad') svg.append(el('ellipse', {cx: String(cx - wl + 2.4), cy:'3.1', rx:'1.6', ry:'1.1', class:'light'}), el('ellipse', {cx: String(cx + wl - 2.4), cy:'3.1', rx:'1.6', ry:'1.1', class:'light'}));
+  const tw = c.body[c.body.length - 2][1];
+  svg.append(el('path', {d:'M' + (cx - tw + 1.4) + ' ' + (c.L - 1.6) + ' L' + (cx + tw - 1.4) + ' ' + (c.L - 1.6), class:'tail'}));
   return svg;
 }
 function renderDrive(){
@@ -1029,7 +1078,7 @@ function renderDrive(){
         info.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
         if (canWrite) info.append(h('span', {class:'muted small', text:'Tap to park'}));
       }
-      col.append(h(canWrite ? 'button' : 'div', attrs, carArt(), info));
+      col.append(h(canWrite ? 'button' : 'div', attrs, carArt(p), info));
     }
     col.append(h('div', {class:'end', text:'Road'}));
     box.append(col);
