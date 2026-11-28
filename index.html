@@ -208,6 +208,8 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .usage th,.usage td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .usage th:first-child,.usage td:first-child{text-align:left}
 .usage tfoot td{font-weight:700;border-bottom:0}
+/* Škoda key form in the owner panel */
+.skoda-form{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
 /* first-open name picker */
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .name-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);
@@ -452,6 +454,20 @@ input[type=range]{width:100%;accent-color:var(--ink)}
         <button class="btn" type="button" id="tesla-now">Read now</button>
       </div>
       <p class="err" id="tesla-err" role="alert"></p>
+    </div>
+    <div id="skoda-box" hidden>
+      <h3 class="sub">Škoda</h3>
+      <p class="muted small" style="margin:0 0 8px" id="skoda-status"></p>
+      <form id="skoda-form" class="skoda-form">
+        <label class="field">API key from the MyŠkoda app
+          <input type="password" id="skoda-key" autocomplete="off" spellcheck="false" placeholder="Paste the key">
+        </label>
+        <label class="field">VIN (17 characters, in the MyŠkoda app under the car's details)
+          <input type="text" id="skoda-vin" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="17">
+        </label>
+        <div class="nav"><button class="btn primary" type="submit" id="skoda-save">Save and read</button></div>
+      </form>
+      <p class="err" id="skoda-err" role="alert"></p>
     </div>
     <h3 class="sub">Backup</h3>
     <p class="muted small" style="margin:0 0 8px">Save a copy of everything: bookings, battery levels, the driveway, names and notes.</p>
@@ -964,7 +980,7 @@ function batteryTile(attrs, soc, parts){
 function readingText(c, fallback){
   if (!(c && typeof c.soc === 'number')) return fallback;
   if (!c.updatedAt) return 'Entered by hand';
-  if (c.source === 'tesla') return 'From Tesla, ' + ago(c.updatedAt) + (c.charging ? ', charging' : '');
+  if (c.source === 'tesla' || c.source === 'skoda') return 'From ' + (c.source === 'tesla' ? 'Tesla' : 'Škoda') + ', ' + ago(c.updatedAt) + (c.charging ? ', charging' : '');
   const old = Date.now() - Date.parse(c.updatedAt) > OLD_READING_HOURS * 3600e3;
   return (old ? 'Old reading, ' : 'Entered ') + ago(c.updatedAt);
 }
@@ -1656,6 +1672,7 @@ function openSoc(pid, opts){
 }
 /* ---------- owner panel ---------- */
 let useMonth = 0;          // 0 this month, -1 last month
+let skodaDoc = null;       // house/skoda: whether the Enyaq is connected, last read, key expiry, problems
 let teslaDoc = null;       // house/tesla: connected accounts, devices, which person each is, usage against the monthly limit
 let resetArm = null;       // the member id whose Reset was tapped once
 function renderAdmin(){
@@ -1678,10 +1695,20 @@ function renderAdmin(){
   });
   renderUsage();
   renderTesla();
+  renderSkoda();
+}
+function renderSkoda(){
+  $('skoda-box').hidden = !(amOwner && backendKind === 'firebase');
+  if ($('skoda-box').hidden) return;
+  const d = skodaDoc || {}, exp = Date.parse(d.expiresAt || ''), days = isNaN(exp) ? null : Math.floor((exp - Date.now()) / 86400e3);
+  $('skoda-status').textContent = !d.connected ? 'Not connected. In the MyŠkoda app (version 8.16 or later) open Manage API keys, create a key for the Enyaq, and paste it here with the VIN.' :
+    'Connected' + (d.vinTail ? ' to the Enyaq ending ' + d.vinTail : '') + '. ' + (d.lastSync ? 'Last read ' + ago(d.lastSync) + '. ' : '') +
+    'Reads every 30 minutes, free. ' + (days != null ? (days < 7 ? 'The key expires in ' + Math.max(0, days) + ' day' + (days === 1 ? '' : 's') + ': create a new one and paste it below. ' : 'The key lasts until ' + nice(new Date(exp)) + '. ') : '') +
+    (d.lastError ? 'Problem: ' + d.lastError : '');
 }
 /* Which Tesla device feeds which battery tile. */
 const teslaMap = () => (teslaDoc && teslaDoc.map) || {};
-const teslaFed = pid => Object.values(teslaMap()).includes(pid);
+const teslaFed = pid => Object.values(teslaMap()).includes(pid) || (pid === 'abdul-haleem' && !!(skodaDoc && skodaDoc.connected && !skodaDoc.lastError));
 function renderTesla(){
   $('tesla-box').hidden = !(amOwner && backendKind === 'firebase');
   if ($('tesla-box').hidden) return;
@@ -1973,6 +2000,18 @@ function wire(){
   $('note-form').addEventListener('submit', postNote);
   $('note-add').addEventListener('click', () => openNote(''));
   $('push-on').addEventListener('click', enablePush);
+  $('skoda-form').addEventListener('submit', async ev => {
+    ev.preventDefault(); $('skoda-err').textContent = ''; $('skoda-save').disabled = true;
+    try {
+      const t = await fbAuth.currentUser.getIdToken();
+      const r = await fetch('/api/skoda/key', {method:'POST', headers:{'content-type':'application/json', authorization:'Bearer ' + t},
+        body: JSON.stringify({apiKey: $('skoda-key').value, vin: $('skoda-vin').value})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) $('skoda-err').textContent = j.error || 'That did not work. Check the key and VIN.';
+      else { $('skoda-key').value = ''; note(j.ok ? 'Škoda connected: the Enyaq is on ' + j.soc + '%.' : 'Škoda key saved, but the battery level was not in the reply. See the Škoda section.'); }
+    } catch (e) { $('skoda-err').textContent = 'That did not work. Check your connection.'; }
+    $('skoda-save').disabled = false;
+  });
   $('tesla-connect').addEventListener('click', async () => { const j = await teslaCall('/api/tesla/start'); if (j && j.url) location.href = j.url; });
   $('tesla-now').addEventListener('click', async () => {
     $('tesla-now').disabled = true;
@@ -2249,6 +2288,7 @@ async function init(){
     bookingDocs = next; combineSessions(); got(snap); render();
   }, fail);
   if (backendKind === 'firebase') db.doc('house/tesla').onSnapshot(snap => { teslaDoc = snap.exists ? snap.data() : null; render(); }, () => {});
+  if (backendKind === 'firebase') db.doc('house/skoda').onSnapshot(snap => { skodaDoc = snap.exists ? snap.data() : null; render(); }, () => {});
   db.collection('notes').onSnapshot(snap => {
     const next = {};
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });

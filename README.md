@@ -94,9 +94,18 @@ Read-only battery levels for the Teslas and the Powerwall through the Tesla Flee
 - **Never charged:** every Fleet API request goes through `teslaFetch()`, which counts it in `teslaUsage/{YYYY-MM}` and refuses past 85% of `MONTHLY_BUDGET` (1200, so 1,020 requests). From 60% it slows to saving mode. Change the budget in `netlify/lib/tesla.mts` once Tesla's dashboard shows the real cost per request.
 - Cars fed by Tesla skip the opening charge question while their reading is under a day old; tiles say "From Tesla".
 
+## Škoda (standalone app)
+
+Read-only battery level for the Enyaq through Škoda's free MyŠkoda Public API (personal use).
+
+- The owner creates an API key in the MyŠkoda app (Manage API keys, version 8.16+, with the Enyaq selected) and pastes it with the VIN in the Owner section. `/api/skoda/key` checks it with Škoda and keeps it in Firestore `skoda/key`, which no app user can read.
+- `netlify/functions/skoda-poll.mts` reads at :07 and :37 each hour (Škoda allows 20 an hour). Every request sends `X-API-Key` to `GET /api/v1/vehicles/{vin}`.
+- Škoda's docs do not name the battery field, so `findSoc()` looks for it (known names first, never a limit or target) and records which field it used in `house/skoda`. If none is found, the Owner section lists the fields Škoda sent.
+- Keys expire: `house/skoda.expiresAt` comes from Škoda's `X-API-Key-Expires-At` header, and the Owner section warns a week before.
+
 ## Not built yet
 
-- Live battery levels for the Skoda (official API); the Porsches and the Mini need more work or stay manual.
+- Live battery levels for the Mini (BMW CarData, free, 50 requests a day). The Porsches have no official API; they stay manual unless a paid service such as Smartcar is used.
 - Running outside Claude. That needs hosting plus a database to replace the artifact's built-in one.
 
 ## Access rules
