@@ -84,7 +84,7 @@ The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's 
 
 ## The standalone app
 
-The same `index.html` also runs as an installable app on its own web address, with Firebase in place of Claude's database. It picks the backend itself: inside Claude it uses `claude.use("db")`, anywhere else it loads Firebase.
+`index.html` runs as an installable app on its own web address, with Firebase as its database. Opened inside Claude it only shows a notice pointing to the app.
 
 - `public/` holds the app files: `manifest.webmanifest` (name, icon, full screen), `sw.js` (starts offline, fetches the newest page first so updates arrive on next open), `icons/`, and `firebase-config.json` (the Firebase web config, which is not secret).
 - `netlify.toml` copies `index.html` into `public/` and publishes it.
