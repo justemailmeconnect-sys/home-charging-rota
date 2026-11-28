@@ -179,7 +179,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
   :is(.btn,.car,.unit,.space,.icon-btn,.ahead-row):is(button,a):active{transform:translateY(1px) scale(.985);transition-duration:90ms}
   @media (hover:hover) and (pointer:fine){ .btn:hover{transform:translateY(-1px);transition-duration:150ms} }
   /* 8: the charger you just booked: one ring, and a tick that draws itself */
-  .unit.just-booked{outline:3px solid transparent;animation:booked-ring 1.2s var(--ease) var(--since,0ms) both}
+  .unit.just-booked{outline:3px solid transparent;animation:booked-ring 1.4s ease-out var(--since,0ms) 2 both}   /* pulses green twice */
   .unit .tick path{stroke-dasharray:20;stroke-dashoffset:20;animation:tick-draw .45s var(--ease) calc(var(--since,0ms) + 250ms) forwards}
 }
 .unit .tick{position:absolute;top:10px;right:10px;width:30px;height:30px}
@@ -1221,12 +1221,12 @@ function renderCountdown(){
   $('cd-text').textContent = text; $('cd-time').textContent = time;
   $('cd-bar').style.setProperty('--p', Math.max(2, Math.min(100, Math.round(p * 100))) + '%');
 }
-/* 8: the charger someone has just booked shows a ring and a tick for two seconds. --since keeps the
+/* 8: the charger someone has just booked pulses green twice and shows a tick for four seconds. --since keeps the
    animation running smoothly when the list is drawn again part way through. */
 let justBooked = null;   // {date, charger, at}
 function markJustBooked(tile, ds, chId){
   const jb = justBooked; if (!jb || jb.date !== ds || jb.charger !== chId) return;
-  const since = Date.now() - jb.at; if (since > 2000) return;
+  const since = Date.now() - jb.at; if (since > 4000) return;
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), pa = document.createElementNS(NS, 'path');
   svg.setAttribute('viewBox', '0 0 30 30'); svg.setAttribute('class', 'tick'); svg.setAttribute('aria-hidden', 'true');
   c.setAttribute('cx', '15'); c.setAttribute('cy', '15'); c.setAttribute('r', '15'); pa.setAttribute('d', 'M8.5 15.5l4.2 4.2 8.8-9');
@@ -1720,7 +1720,7 @@ async function submitBook(ev){
   rec.soc = Math.round(soc);
   $('bk-save').disabled = true;
   justBooked = {date: rec.date, charger: rec.charger, at: Date.now()};
-  setTimeout(() => { justBooked = null; renderTonight(); renderNights(); }, 2100);
+  setTimeout(() => { justBooked = null; renderTonight(); renderNights(); }, 4100);
   try {
     if (editing && !editing.uid) await db.collection('sessions').doc(editing.id).set(rec);
     else if (editing){
