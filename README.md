@@ -39,11 +39,16 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 ### Rules the page enforces
 
 - The first time someone opens the rota they pick their name from `PEOPLE`. It is fixed for their account after that, and a name someone else already has cannot be picked.
-- Every visit starts with a compulsory update of that person's charge level. An estimate is fine, within 10%. The pop-up cannot be dismissed.
+- Opening the rota asks for that person's charge level (compulsory, an estimate within 10% is fine) unless they entered it in the last 5 hours. It also asks whether the car is at home or out, and takes it off the driveway if it is out.
 - Bookings use the person's own name. Only the owner can book for someone else.
 
 - Every booking is the whole cheap window, 23:30 to 05:30. One booking per charger per night, and one charger per car per night.
-- Once made, a booking can only be changed or removed by the rota's owner. Each person's bookings sit in their own `bookings/{viewerId}` document. The artifact's access rules let only that person and the owner write it, so nobody else can remove a booking. The page itself only offers change and remove to the owner.
+- A booking claims its slot in `slots/{date}_{charger}` under a short lease first, so two people cannot book the same charger at the same moment.
+- People can release their own booking (any time for a later night, until 22:00 for tonight). Only the owner can change or remove anyone else's.
+- Weeks run Monday to Sunday. After 2 nights in a week, booking another asks the person to check others first; 4 is the most. Bookings open 14 nights ahead. The owner is exempt.
+- Estimates use each car's usable battery (`kwh` in `PEOPLE`) and the slower of car and charger, at 90% efficiency. The house has three-phase supply, so both chargers can run at once.
+- The owner sees an Owner section: reset someone's name, a monthly usage and bill split (estimated from bookings at `CHEAP_P_PER_KWH`), and backup downloads.
+- Once made, a booking can only be changed or removed by the rota's owner, or released by the person who made it. Each person's bookings sit in their own `bookings/{viewerId}` document. The artifact's access rules let only that person and the owner write it, so nobody else can remove a booking. The page itself only offers change and remove to the owner.
 - The charger cable reaches the garage-end space and the one behind it on each drive.
 - A booking asks for the car's battery level now, the driveway and the charger. Saving it also updates that car's battery tile.
 - Each charger's cable only reaches its own driveway, so the driveway and charger pickers stay matched.
@@ -76,5 +81,5 @@ Publish with these capabilities so the booking lock holds:
   {"path": "members/{self}", "read": "view", "write": "interact"},
   {"path": "notes", "read": "view", "write": "owner"},
   {"path": "notes/{self}", "read": "view", "write": "interact"}
-]}, "user": {}}
+]}, "user": {}, "downloads": true}
 ```
