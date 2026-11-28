@@ -39,7 +39,7 @@
   /* background: the real sky over Blackburn. The sky colours for each height of the sun are in SKY in the
      script; these are the fixed parts drawn on top of it. Text sitting straight on the sky uses --on-sky. */
   --on-sky:#1f1c19; --on-sky-light:#f7f3ec;
-  --star:#ffffff; --moon-lit:#f4efe0; --moon-dark:rgba(201,210,234,.14); --moon-glow:rgba(255,247,224,.28);
+  --star:#ffffff; --flash:#f4f6ff; --moon-lit:#f4efe0; --moon-dark:rgba(201,210,234,.14); --moon-glow:rgba(255,247,224,.28);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
   /* green for "done" marks: the booking tick and the end of the countdown bar */
   --fill-high:#34c759;
@@ -77,7 +77,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
    It repaints once a minute; nothing moves in between. */
 .sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--bg)}
 .sky > *{position:absolute;pointer-events:none}
-.sky .base,.sky .stars,.sky .glow,.sky .veil,.sky .fall,.sky .grain{inset:0}
+.sky .base,.sky .stars,.sky .glow,.sky .veil,.sky .grain,.sky .fx-fall,.sky .fx-fog,.sky .fx-flash{inset:0}
 .sky .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--star)}
 .sky .sun,.sky .halo,.sky .moon{transform:translate(-50%,-50%)}
 .sky .sun{width:min(26vw,150px);aspect-ratio:1;border-radius:50%}
@@ -87,6 +87,16 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
 .sky .moon .lit{fill:var(--moon-lit)} .sky .moon .dark{fill:var(--moon-dark)}
 .sky .clouds{inset:-10% -10% 0;filter:blur(12px)}
 .sky .clouds i{position:absolute;border-radius:50%}
+/* weather in motion (weatherFx): the falling canvas, fog banks drifting slowly sideways, and the lightning flash */
+.sky .fx-fall{width:100%;height:100%}
+.sky .fx-flash{background:var(--flash);opacity:0}
+.sky .fx-fog{opacity:0;overflow:hidden;transition:opacity 2s ease}
+.sky .fx-fog i{position:absolute;left:-40%;width:180%;height:46%}
+.sky .fx-fog i:nth-child(1){top:4%;animation:fog-drift 70s ease-in-out infinite alternate}
+.sky .fx-fog i:nth-child(2){top:34%;animation:fog-drift 95s ease-in-out infinite alternate-reverse}
+.sky .fx-fog i:nth-child(3){top:60%;animation:fog-drift 120s ease-in-out infinite alternate}
+@keyframes fog-drift{from{transform:translateX(-14%)}to{transform:translateX(14%)}}
+@media (prefers-reduced-motion:reduce){.sky .fx-fog i{animation:none}}
 /* very fine grain: stops the big gradients banding into stripes, and gives the glass texture to blur */
 .sky .grain{mix-blend-mode:soft-light;opacity:.5;background-size:160px 160px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")}
@@ -407,7 +417,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 <div class="sky" id="sky" aria-hidden="true">
   <div class="base"></div><div class="stars"></div><div class="halo"></div><div class="glow"></div><div class="sun"></div>
   <div class="moon"><svg viewBox="-50 -50 100 100" focusable="false"><circle class="dark" r="20"/><path class="lit"/></svg></div>
-  <div class="clouds"></div><div class="veil"></div><div class="fall"></div><div class="grain"></div>
+  <div class="clouds"></div><div class="veil"></div><div class="grain"></div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
@@ -1847,18 +1857,22 @@ function skyColours(el, evening){
 }
 function wcagLum(c){ const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }
 const contrastOf = (a, b) => { const x = wcagLum(a), y = wcagLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-/* Weather looks. cover hides stars, clouds is how many cloud banks show, grey and dim wash the sky out. */
+/* Weather looks. cover hides stars, clouds is how many cloud banks show, grey and dim wash the sky out,
+   fall is what weatherFx drops, lightning adds strikes, fog adds drifting banks. */
 const WEATHER = {
-  clear:   {label:'Clear',        cover:0,   clouds:0, sun:1,   moon:1,   grey:0,   dim:0},
-  fair:    {label:'Mostly clear', cover:.15, clouds:2, sun:1,   moon:.9,  grey:.05, dim:0},
-  partly:  {label:'Sunny spells', cover:.4,  clouds:5, sun:.9,  moon:.7,  grey:.18, dim:0},
-  overcast:{label:'Overcast',     cover:.9,  clouds:8, sun:.12, moon:.08, grey:.72, dim:.08},
-  fog:     {label:'Fog',          cover:1,   clouds:8, sun:.05, moon:0,   grey:.88, dim:0,   fog:true},
-  rain:    {label:'Rain',         cover:1,   clouds:8, sun:0,   moon:0,   grey:.82, dim:.2,  fall:'rain'},
-  storm:   {label:'Thunderstorms',cover:1,   clouds:8, sun:0,   moon:0,   grey:.9,  dim:.38, fall:'rain'},
-  snow:    {label:'Snow',         cover:1,   clouds:8, sun:.05, moon:0,   grey:.8,  dim:.04, fall:'snow'}
+  clear:   {label:'Clear',            cover:0,   clouds:0, sun:1,   moon:1,   grey:0,   dim:0},
+  fair:    {label:'Mostly clear',     cover:.15, clouds:2, sun:1,   moon:.9,  grey:.05, dim:0},
+  partly:  {label:'Sunny spells',     cover:.4,  clouds:5, sun:.9,  moon:.7,  grey:.18, dim:0},
+  overcast:{label:'Overcast',         cover:.9,  clouds:8, sun:.12, moon:.08, grey:.72, dim:.08},
+  fog:     {label:'Fog',              cover:1,   clouds:8, sun:.05, moon:0,   grey:.88, dim:.1,  fog:true},
+  drizzle: {label:'Drizzle',          cover:1,   clouds:8, sun:.03, moon:0,   grey:.78, dim:.1,  fall:'drizzle'},
+  rain:    {label:'Rain',             cover:1,   clouds:8, sun:0,   moon:0,   grey:.82, dim:.2,  fall:'rain'},
+  sleet:   {label:'Sleet',            cover:1,   clouds:8, sun:0,   moon:0,   grey:.84, dim:.14, fall:'sleet'},
+  snow:    {label:'Snow',             cover:1,   clouds:8, sun:.05, moon:0,   grey:.82, dim:.18, fall:'snow'},
+  storm:   {label:'Thunderstorms',    cover:1,   clouds:8, sun:0,   moon:0,   grey:.9,  dim:.38, fall:'rain', lightning:true},
+  hail:    {label:'Hail and thunder', cover:1,   clouds:8, sun:0,   moon:0,   grey:.9,  dim:.36, fall:'hail', lightning:true}
 };
-/* Open-Meteo's WMO weather code to one of the looks above. */
+/* Open-Meteo's WMO weather code to one of the looks above, and how hard it is coming down (0 to 1). */
 function weatherKind(code){
   if (!Number.isFinite(code)) return null;
   if (code === 0) return 'clear';
@@ -1866,10 +1880,21 @@ function weatherKind(code){
   if (code === 2) return 'partly';
   if (code === 3) return 'overcast';
   if (code === 45 || code === 48) return 'fog';
+  if (code >= 51 && code <= 55) return 'drizzle';
+  if (code === 56 || code === 57 || code === 66 || code === 67) return 'sleet';     // freezing drizzle and freezing rain
+  if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) return 'rain';
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code === 96 || code === 99) return 'hail';                                     // thunderstorm with hail
   if (code >= 95) return 'storm';
-  if (code >= 51 && code <= 82) return 'rain';
   return 'partly';
+}
+const WEATHER_STRENGTH = {51:.35, 53:.6, 55:.9, 56:.45, 57:.8, 61:.4, 63:.7, 65:1, 66:.6, 67:1, 71:.4, 73:.7, 75:1, 77:.35,
+  80:.5, 81:.8, 82:1, 85:.6, 86:1, 95:.8, 96:.8, 99:1};
+const weatherStrength = code => WEATHER_STRENGTH[code] || .7;
+/* Wind as a sideways push from -1 (blowing west) to 1 (blowing east), from speed in km/h and the direction it comes from. */
+function windPush(speed, from){
+  if (!Number.isFinite(speed) || !Number.isFinite(from)) return 0;
+  return Math.sin((from + 180) * RAD) * Math.min(1, speed / 70);
 }
 /* Everything about the sky at an instant, as plain numbers and colours. */
 function skyScene(ms, kind){
@@ -1900,22 +1925,166 @@ const CLOUDS = [
   {x:28,y:22,w:40,h:10},{x:30,y:50,w:60,h:15},{x:62,y:62,w:50,h:13},{x:0,y:72,w:56,h:14}
 ];
 function seeded(seed){ return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
-const svgData = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
-function fallTexture(kind){
-  const r = seeded(kind === 'snow' ? 11 : 7); let marks = '';
-  for (let i = 0; i < (kind === 'snow' ? 46 : 70); i++){
-    const x = r() * 220, y = r() * 220;
-    if (kind === 'snow') marks += "<circle cx='" + x.toFixed(1) + "' cy='" + y.toFixed(1) + "' r='" + (1 + r() * 1.6).toFixed(2) + "' fill='white' fill-opacity='" + (.55 + r() * .4).toFixed(2) + "'/>";
-    else { const l = 9 + r() * 14; marks += "<line x1='" + x.toFixed(1) + "' y1='" + y.toFixed(1) + "' x2='" + (x - l * .22).toFixed(1) + "' y2='" + (y + l).toFixed(1) + "' stroke='white' stroke-opacity='" + (.25 + r() * .45).toFixed(2) + "' stroke-linecap='round'/>"; }
+/* ---------- weather in motion: rain, drizzle, sleet, snow and hail falling, fog drifting, lightning ----------
+   One canvas behind the glass, drawn at most 30 times a second and only while something is falling or a storm
+   is on. It stops while the page is hidden. With reduced motion it draws one still frame and never flashes.
+   Lightning flashes at most twice per strike, several seconds apart, so it stays under three flashes a second. */
+function weatherFx(host, before){
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const fog = document.createElement('div'), flash = document.createElement('div');
+  canvas.className = 'fx-fall'; fog.className = 'fx-fog'; flash.className = 'fx-flash';
+  for (let i = 0; i < 3; i++) fog.append(document.createElement('i'));
+  host.insertBefore(fog, before || null); host.insertBefore(canvas, before || null); host.insertBefore(flash, before || null);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  let W = 1, H = 1, cfg = {fall:null, intensity:0, wind:0, lightning:false, fog:false, fogColour:[220,222,228], night:0, animate:true};
+  let drops = [], raf = 0, last = 0, nextStrike = 0, bolt = null, fogKey = '';
+  function size(){
+    const r = host.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  return svgData("<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'>" + marks + '</svg>');
+  // what falls, per square pixel at full intensity
+  const SPEC = {
+    drizzle:{per:1/1000, cap:420}, rain:{per:1/1100, cap:420}, sleet:{per:1/1300, cap:340},
+    snow:{per:1/1700, cap:260}, hail:{per:1/1500, cap:300}
+  };
+  function makeDrop(kind, anywhere){
+    const z = rnd(.45, 1), d = {kind, z, x:0, y:0, vy:0, ph:rnd(0, 6.28), b:false};
+    if (kind === 'sleet') d.kind = Math.random() < .55 ? 'rain' : 'ice';
+    if (kind === 'hail' && Math.random() < .3) d.kind = 'rain';          // hail comes with rain
+    switch (d.kind){
+      case 'drizzle': d.len = rnd(5, 9) * z; d.v = rnd(420, 620) * z; d.a = rnd(.16, .3); break;
+      case 'rain': d.len = rnd(14, 26) * z; d.v = rnd(900, 1300) * z; d.a = rnd(.2, .48); break;
+      case 'ice': d.r = rnd(1, 1.8) * z; d.v = rnd(420, 620) * z; d.a = rnd(.5, .85); break;
+      case 'snow': d.r = rnd(1.3, 3.8) * z; d.v = rnd(35, 95) * z; d.a = rnd(.7, 1); break;
+      case 'hail': d.r = rnd(1.5, 3) * z; d.v = rnd(650, 950) * z; d.a = rnd(.7, .95); break;
+    }
+    d.vy = d.v;
+    d.x = rnd(-.15 * W, 1.15 * W);
+    d.y = anywhere ? rnd(-20, H) : rnd(-.25 * H, -10);
+    return d;
+  }
+  function populate(){
+    const s = SPEC[cfg.fall];
+    const n = s ? Math.round(Math.min(s.cap, W * H * s.per * Math.max(.15, cfg.intensity))) : 0;
+    while (drops.length > n) drops.pop();
+    while (drops.length < n) drops.push(makeDrop(cfg.fall, true));
+  }
+  function step(dt, t){
+    const wind = cfg.wind;
+    for (let i = 0; i < drops.length; i++){
+      const d = drops[i];
+      if (d.kind === 'snow'){
+        d.y += d.vy * dt;
+        d.x += (wind * 70 * d.z + Math.sin(t / 1000 * (.6 + d.z * .5) + d.ph) * 16 * d.z) * dt;
+      } else if (d.kind === 'hail'){
+        d.vy = Math.min(d.vy + 1600 * dt, d.v * 1.4);
+        d.y += d.vy * dt; d.x += wind * 160 * d.z * dt;
+        if (!d.b && d.y > H * .97){ d.y = H * .97; d.vy = -Math.abs(d.vy) * .28; d.b = true; }   // a small bounce off the ground
+      } else {
+        d.y += d.vy * dt; d.x += wind * d.vy * .35 * dt;
+      }
+      if (d.y > H + 30 || d.x < -.3 * W || d.x > 1.3 * W) drops[i] = makeDrop(cfg.fall, false);
+    }
+  }
+  function draw(t){
+    ctx.clearRect(0, 0, W, H);
+    // against a bright sky falling water reads darker than the sky; against a dark one, lighter
+    const n = cfg.night, cool = n * .55, dayInk = n < .45;
+    const col = (a) => 'rgba(' + Math.round(255 - 75 * cool) + ',' + Math.round(255 - 60 * cool) + ',' + Math.round(255 - 30 * cool) + ',' + (a * (1 - .3 * n)).toFixed(3) + ')';
+    const wet = (a) => dayInk ? 'rgba(58,72,96,' + (a * .8).toFixed(3) + ')' : col(a);
+    ctx.lineCap = 'round';
+    for (const d of drops){
+      if (d.kind === 'rain' || d.kind === 'drizzle'){
+        const slant = cfg.wind * .35;
+        ctx.strokeStyle = wet(d.a); ctx.lineWidth = d.kind === 'rain' ? 1.2 * d.z : .9;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - slant * d.len, d.y - d.len); ctx.stroke();
+      } else {
+        ctx.fillStyle = col(d.a);
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.2832); ctx.fill();
+        if (dayInk && d.kind !== 'snow'){ ctx.strokeStyle = 'rgba(58,72,96,.35)'; ctx.lineWidth = .7; ctx.stroke(); }   // ice needs an edge to show by day
+      }
+    }
+    if (bolt){
+      const age = t - bolt.born;
+      if (age > 260) bolt = null;
+      else {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,' + (1 - age / 260).toFixed(3) + ')';
+        ctx.shadowColor = 'rgba(190,205,255,.95)'; ctx.shadowBlur = 14; ctx.lineJoin = 'round';
+        bolt.paths.forEach((p, i) => {
+          ctx.lineWidth = i === 0 ? 2.4 : 1.2;
+          ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0], p[k][1]); ctx.stroke();
+        });
+        ctx.restore();
+      }
+    }
+  }
+  function strike(t){
+    const paths = [], main = [[rnd(.15, .85) * W, -10]], end = rnd(.35, .7) * H;
+    while (main[main.length - 1][1] < end){ const p = main[main.length - 1]; main.push([p[0] + rnd(-18, 18), p[1] + rnd(16, 34)]); }
+    paths.push(main);
+    for (let b = 0; b < 3; b++){
+      const from = main[Math.floor(rnd(2, main.length - 2))], dir = Math.random() < .5 ? -1 : 1, br = [from.slice()];
+      for (let k = 0; k < Math.floor(rnd(3, 6)); k++){ const p = br[br.length - 1]; br.push([p[0] + dir * rnd(6, 20), p[1] + rnd(10, 22)]); }
+      paths.push(br);
+    }
+    bolt = {paths, born: t};
+    const peak = .18 + .22 * cfg.night;
+    const pulse = (o) => { flash.style.transition = 'none'; flash.style.opacity = o; flash.offsetWidth; flash.style.transition = 'opacity .38s ease-out'; flash.style.opacity = 0; };
+    pulse(peak);
+    if (Math.random() < .6) setTimeout(() => pulse(peak * .6), 160);   // a second, fainter flicker
+  }
+  function loop(t){
+    raf = requestAnimationFrame(loop);
+    if (t - last < 32) return;                                 // about 30 frames a second
+    const dt = Math.min(.06, (t - last) / 1000); last = t;
+    if (cfg.lightning && t > nextStrike){ if (nextStrike) strike(t); nextStrike = t + rnd(5000, 14000); }
+    step(dt, t); draw(t);
+  }
+  function running(){ return cfg.animate && !document.hidden && (drops.length > 0 || cfg.lightning); }
+  function sync(){
+    if (running()){ if (!raf){ last = performance.now(); raf = requestAnimationFrame(loop); } }
+    else {
+      if (raf){ cancelAnimationFrame(raf); raf = 0; }
+      bolt = null; draw(0);                                    // a still frame: falling marks frozen in place, no lightning
+    }
+  }
+  function paintFog(){
+    // fog banks a little lighter than the sky behind them, so their slow drift shows
+    const c = cfg.fogColour.map(v => Math.round(v + (255 - v) * .45 * (1 - cfg.night * .7))).join(','), key = c + (cfg.fog ? 1 : 0);
+    if (key === fogKey) return; fogKey = key;
+    fog.style.opacity = cfg.fog ? 1 : 0;
+    const bank = (a, b, c2) => 'radial-gradient(28% 50% at ' + a + '% 50%, rgba(' + c + ',.8) 0, rgba(' + c + ',0) 72%),' +
+      'radial-gradient(24% 42% at ' + b + '% 42%, rgba(' + c + ',.65) 0, rgba(' + c + ',0) 72%),' +
+      'radial-gradient(30% 52% at ' + c2 + '% 58%, rgba(' + c + ',.75) 0, rgba(' + c + ',0) 72%)';
+    const banks = fog.children;
+    banks[0].style.background = bank(14, 46, 80); banks[1].style.background = bank(24, 58, 88); banks[2].style.background = bank(8, 40, 72);
+  }
+  size();
+  const resized = () => { size(); populate(); if (!raf) draw(0); };
+  if (window.ResizeObserver) new ResizeObserver(resized).observe(host); else window.addEventListener('resize', resized);
+  document.addEventListener('visibilitychange', sync);
+  return {
+    set(next){
+      const kindChanged = next.fall !== cfg.fall;
+      cfg = Object.assign({}, cfg, next);
+      if (kindChanged) drops = [];
+      if (!cfg.lightning) nextStrike = 0;
+      populate(); paintFog(); sync();
+    },
+    strike(){ strike(performance.now()); }
+  };
 }
+
 let skyEls = null;
 function skyParts(){
   if (skyEls) return skyEls;
   const sky = $('sky'), q = s => sky.querySelector(s);
   skyEls = {base:q('.base'), stars:q('.stars'), halo:q('.halo'), glow:q('.glow'), sun:q('.sun'), moon:q('.moon'), lit:q('.moon .lit'),
-    clouds:q('.clouds'), veil:q('.veil'), fall:q('.fall'), cloudEls:[], fallKind:null};
+    clouds:q('.clouds'), veil:q('.veil'), cloudEls:[]};
+  skyEls.fx = weatherFx(sky, q('.grain'));
   const r = seeded(3);
   for (let i = 0; i < 70; i++){
     const z = r(), s = document.createElement('i');
@@ -1952,15 +2121,11 @@ function paintSky(sc){
   });
   s.veil.style.background = W.fog ? 'linear-gradient(180deg,' + cssRgb(cc, .5) + ' 0%,' + cssRgb(cc, .85) + ' 100%)'
     : W.cover > .5 ? 'linear-gradient(180deg,' + cssRgb(cc, .55) + ' 0%,' + cssRgb(cc, .25) + ' 55%,' + cssRgb(cc, 0) + ' 100%)' : 'none';
-  if (s.fallKind !== (W.fall || null)){
-    s.fallKind = W.fall || null;
-    s.fall.style.background = s.fallKind ? fallTexture(s.fallKind) + ' 0 0 / 220px 220px' : 'none';
-  }
-  s.fall.style.opacity = W.fall ? (.35 + .35 * daylight).toFixed(2) : 0;
+  return cc;
 }
 /* Weather for Blackburn from Open-Meteo (free, no key), fetched by this phone at most every 30 minutes.
    Inside Claude the page cannot reach it, so the sky shows clear weather there. */
-const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + HOME.lat + '&longitude=' + HOME.lon + '&current=weather_code&timezone=Europe%2FLondon';
+const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + HOME.lat + '&longitude=' + HOME.lon + '&current=weather_code,wind_speed_10m,wind_direction_10m&timezone=Europe%2FLondon';
 const WEATHER_KEY = 'rota-weather';
 let weatherNow = null, weatherAsk = 0;
 try { const w = JSON.parse(localStorage.getItem(WEATHER_KEY) || 'null'); if (w && WEATHER[w.kind] && Number.isFinite(w.at)) weatherNow = w; } catch (e) {}
@@ -1970,9 +2135,9 @@ async function loadWeather(){
   try {
     const r = await fetch(WEATHER_URL, {cache:'no-store'});
     if (!r.ok) return;
-    const j = await r.json(), kind = weatherKind(j && j.current ? Number(j.current.weather_code) : NaN);
+    const j = await r.json(), c = (j && j.current) || {}, code = Number(c.weather_code), kind = weatherKind(code);
     if (!kind) return;
-    weatherNow = {kind, at: Date.now()};
+    weatherNow = {kind, strength: weatherStrength(code), wind: windPush(Number(c.wind_speed_10m), Number(c.wind_direction_10m)), at: Date.now()};
     try { localStorage.setItem(WEATHER_KEY, JSON.stringify(weatherNow)); } catch (e) {}
     applySky();
   } catch (e) { /* offline, or not allowed here: keep the last reading */ }
@@ -1982,7 +2147,10 @@ function applySky(){
   const now = Date.now();
   const kind = weatherNow && now - weatherNow.at < 3 * 3600e3 ? weatherNow.kind : 'clear';   // a reading over 3 hours old is ignored
   const sc = skyScene(now, kind), root = document.documentElement;
-  paintSky(sc);
+  const cloud = paintSky(sc), fresh = weatherNow && kind === weatherNow.kind;
+  skyParts().fx.set({fall: sc.W.fall || null, intensity: fresh && Number.isFinite(weatherNow.strength) ? weatherNow.strength : .7,
+    wind: fresh && Number.isFinite(weatherNow.wind) ? weatherNow.wind : 0, lightning: !!sc.W.lightning, fog: !!sc.W.fog,
+    fogColour: cloud, night: 1 - sc.daylight, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
   const ink = sc.dark ? 'dark' : 'light';
   if (root.dataset.sky !== ink) root.dataset.sky = ink;
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -1990,7 +2158,10 @@ function applySky(){
   const t = sc.t, next = t.rise != null && now < t.rise ? 'sunrise ' + ukClock(t.rise)
     : t.set != null && now < t.set ? 'sunset ' + ukClock(t.set) : 'sunrise ' + ukClock(sunTimes(now + 86400000).rise);
   const parts = [sc.moment];
-  if (weatherNow && sc.kind !== 'clear') parts.push(WEATHER[sc.kind].label.toLowerCase());
+  if (weatherNow && sc.kind !== 'clear'){
+    const st = weatherNow.strength, falls = !!sc.W.fall && !sc.W.lightning;
+    parts.push((falls && st < .45 ? 'light ' : falls && st >= 1 ? 'heavy ' : '') + WEATHER[sc.kind].label.toLowerCase());
+  }
   parts.push(next);
   $('sky-line').textContent = parts.join(' · ');
   $('sky-line').hidden = false;
