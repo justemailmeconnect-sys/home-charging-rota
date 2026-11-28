@@ -716,14 +716,27 @@ const charger = id => CHARGERS.find(c => c.id === id);
 const rate = (pid, cid) => Math.min(charger(cid).kw, (person(pid) && person(pid).kw) || Infinity);
 
 /* ---------- time helpers: a "night" runs midday to midday ---------- */
+/* Everything runs on UK time (GMT in winter, BST in summer), whatever time zone the phone is set to.
+   ukNow() gives a Date whose ordinary fields (getHours, getDate...) read the UK clock; ukToMs() turns
+   such a UK wall-clock Date back into a real moment. */
+const UK_FMT = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', year:'numeric', month:'2-digit', day:'2-digit',
+  hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+function ukParts(ms){ const o = {}; UK_FMT.formatToParts(new Date(ms)).forEach(x => { if (x.type !== 'literal') o[x.type] = Number(x.value); }); return o; }
+function ukNow(ms){ const p = ukParts(ms == null ? Date.now() : ms); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); }
+function ukOffsetMin(ms){ const p = ukParts(ms); return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60000) * 60000) / 60000; }
+function ukToMs(w){
+  const guess = Date.UTC(w.getFullYear(), w.getMonth(), w.getDate(), w.getHours(), w.getMinutes(), w.getSeconds());
+  const o1 = ukOffsetMin(guess - 60 * 60000), t = guess - o1 * 60000, o2 = ukOffsetMin(t);
+  return o2 === o1 ? t : guess - o2 * 60000;
+}
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
 const parseYmd = s => { const a = s.split('-').map(Number); return new Date(a[0], a[1]-1, a[2]); };
 const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const off = t => { const a = t.split(':').map(Number); return ((a[0]*60 + a[1] - 720) + 1440) % 1440; };
 function span(start, end){ const a = off(start); let b = off(end); if (b === 0) b = 1440; return [a,b]; }
-function currentNight(now){ return ymd(new Date((now||new Date()).getTime() - 12*3600e3)); }
-function nowOff(now){ const n = now || new Date(); return ((n.getHours()*60 + n.getMinutes() - 720) + 1440) % 1440; }
+function currentNight(now){ const w = ukNow(now ? now.getTime() : Date.now()); if (w.getHours() < 12) w.setDate(w.getDate() - 1); return ymd(w); }
+function nowOff(now){ const n = ukNow(now ? now.getTime() : Date.now()); return ((n.getHours()*60 + n.getMinutes() - 720) + 1440) % 1440; }
 function overlaps(a, b){ return a[0] < b[1] && b[0] < a[1]; }
 const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -772,10 +785,10 @@ let parkingAll = {}, noticesAll = {};   // as stored; parking and moveNotice hol
 const DRIVE_RESET = '15:00';            // the driveway clears every day at this time and everyone enters their car again
 /* The most recent daily reset: today at 15:00 once it has passed, otherwise yesterday at 15:00. */
 function lastDriveReset(now){
-  const n = now || new Date(), a = DRIVE_RESET.split(':').map(Number), d = new Date(n);
+  const t = now ? now.getTime() : Date.now(), a = DRIVE_RESET.split(':').map(Number), d = ukNow(t);
   d.setHours(a[0], a[1], 0, 0);
-  if (d > n) d.setDate(d.getDate() - 1);
-  return d.getTime();
+  if (ukToMs(d) > t) d.setDate(d.getDate() - 1);
+  return ukToMs(d);
 }
 function applyDriveReset(){
   const cut = lastDriveReset(), keep = o => { const r = {}; for (const k in o) if (Date.parse(o[k].updatedAt) >= cut) r[k] = o[k]; return r; };
@@ -826,10 +839,10 @@ async function autoPark(who, driveId){
   return 'Booked, but both charging spaces on ' + d.name + ' are taken. Sort out the spaces in the Driveway section.';
 }
 function nextOccurrence(hhmm, afterMs){
-  const a = hhmm.split(':').map(Number), d = new Date(afterMs);
+  const a = hhmm.split(':').map(Number), d = ukNow(afterMs);
   d.setHours(a[0], a[1], 0, 0);
-  if (d.getTime() <= afterMs) d.setDate(d.getDate() + 1);
-  return d.getTime();
+  if (ukToMs(d) <= afterMs) d.setDate(d.getDate() + 1);
+  return ukToMs(d);
 }
 function leaveTs(rec){
   if (!rec || !/^\d{2}:\d{2}$/.test(rec.leave || '')) return null;
@@ -841,7 +854,7 @@ function leaveLabel(rec, now){
   if (rec && rec.leave === NOT_LEAVING) return 'Not leaving';
   const ts = leaveTs(rec); if (ts == null) return '';
   if (ts < now) return 'Left at ' + rec.leave + '? Tap to clear';
-  return 'Leaves ' + rec.leave + (new Date(ts).getDate() !== new Date(now).getDate() ? ' tomorrow' : '');
+  return 'Leaves ' + rec.leave + (ukNow(ts).getDate() !== ukNow(now).getDate() ? ' tomorrow' : '');
 }
 /* A car is blocked when someone nearer the road leaves later, or has no time set. */
 function blockers(list){   // list: [{name, slot, ts}] for one driveway; ts null = unknown
@@ -878,7 +891,7 @@ let socRequired = false;   // the on-open charge update cannot be dismissed
 const skey = o => (o.uid || '') + '/' + o.id;
 const CUTOFF_DAYS = 15;
 function combineSessions(){
-  const cutoff = ymd(addDays(new Date(), -CUTOFF_DAYS)), out = legacy.slice();
+  const cutoff = ymd(addDays(ukNow(), -CUTOFF_DAYS)), out = legacy.slice();
   Object.keys(bookingDocs).forEach(uid => {
     const items = bookingDocs[uid];
     Object.keys(items).forEach(id => {
@@ -917,7 +930,7 @@ async function freeSlot(date, chargerId, bid){
 }
 /* Rewrite one person's bookings document, dropping bookings older than the cutoff. */
 async function writeItems(uid, change){
-  const cutoff = ymd(addDays(new Date(), -HISTORY_DAYS)), items = {}, cur = bookingDocs[uid] || {};
+  const cutoff = ymd(addDays(ukNow(), -HISTORY_DAYS)), items = {}, cur = bookingDocs[uid] || {};
   Object.keys(cur).forEach(k => { if (cur[k] && cur[k].date >= cutoff) items[k] = cur[k]; });
   change(items);
   await db.doc('bookings/' + uid).set({items: items});
@@ -960,10 +973,10 @@ function tonightFor(pid){
 }
 function renderSummary(){
   const box = $('summary'); box.replaceChildren();
-  const hr = new Date().getHours();
+  const hr = ukNow().getHours();
   $('greeting').textContent = (hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') +
     (me ? ', ' + person(me).name : '');
-  $('top-date').textContent = nice(new Date());
+  $('top-date').textContent = nice(ukNow());
   const night = currentNight(), n = nowOff();
   const tonight = sessions.filter(s => s.date === night);
   const used = new Set(tonight.map(s => s.charger)).size;
@@ -1297,7 +1310,7 @@ function renderDrive(){
   sessions.forEach(s => {
     if (s.date !== night) return;
     const r = parking[s.who], lt = leaveTs(r); if (lt == null) return;
-    const endTs = nextOccurrence(s.end, Date.parse(s.date + 'T12:00:00'));
+    const endTs = nextOccurrence(s.end, ukToMs(new Date(parseYmd(s.date).setHours(12))));
     if (lt < endTs && lt > now) clashes.push(person(s.who).name + ' leaves at ' + r.leave + ' but the charge runs to ' + s.end + '. Unplug first.');
   });
   sessions.forEach(s => {
@@ -1451,7 +1464,7 @@ function renderNudge(){
 /* Background phase from this phone's own clock: morning 5-11, day 11-17, evening 17-21, night 21-5. */
 function skyPhase(d){ const h = d.getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night'; }
 function applySky(){
-  const phase = skyPhase(new Date()), root = document.documentElement;
+  const phase = skyPhase(ukNow()), root = document.documentElement;
   if (root.dataset.sky !== phase) root.dataset.sky = phase;
 }
 function render(){
@@ -1776,7 +1789,7 @@ function renderSkoda(){
   const d = skodaDoc || {}, exp = Date.parse(d.expiresAt || ''), days = isNaN(exp) ? null : Math.floor((exp - Date.now()) / 86400e3);
   $('skoda-status').textContent = !d.connected ? 'Not connected. In the MyŠkoda app (version 8.16 or later) open Manage API keys, create a key for the Enyaq, and paste it here with the VIN.' :
     'Connected' + (d.vinTail ? ' to the Enyaq ending ' + d.vinTail : '') + '. ' + (d.lastSync ? 'Last read ' + ago(d.lastSync) + '. ' : '') +
-    'Reads every 30 minutes, free. ' + (days != null ? (days < 7 ? 'The key expires in ' + Math.max(0, days) + ' day' + (days === 1 ? '' : 's') + ': create a new one and paste it below. ' : 'The key lasts until ' + nice(new Date(exp)) + '. ') : '') +
+    'Reads every 30 minutes, free. ' + (days != null ? (days < 7 ? 'The key expires in ' + Math.max(0, days) + ' day' + (days === 1 ? '' : 's') + ': create a new one and paste it below. ' : 'The key lasts until ' + nice(ukNow(exp)) + '. ') : '') +
     (d.lastError ? 'Problem: ' + d.lastError : '');
 }
 /* Which Tesla device feeds which battery tile. */
@@ -1820,7 +1833,7 @@ async function teslaCall(path){
 /* Estimated energy per booked night, from the level given and the car's battery size. It counts bookings,
    not metered charging, so it is a fair split rather than an exact bill. */
 function usageRows(monthOffset){
-  const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1), next = new Date(first.getFullYear(), first.getMonth() + 1, 1);
+  const now = ukNow(), first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1), next = new Date(first.getFullYear(), first.getMonth() + 1, 1);
   const from = ymd(first), to = ymd(next), tonight = currentNight(), per = {};
   allBookings().forEach(s => {
     if (s.date < from || s.date >= to || s.date > tonight) return;
@@ -2113,8 +2126,8 @@ function wire(){
   $('form-release').addEventListener('submit', submitRelease);
   $('use-prev').addEventListener('click', () => { useMonth = -1; renderUsage(); });
   $('use-this').addEventListener('click', () => { useMonth = 0; renderUsage(); });
-  $('backup-json').addEventListener('click', () => saveFile('charging-rota-backup-' + ymd(new Date()) + '.json', backupJson()));
-  $('backup-csv').addEventListener('click', () => saveFile('charging-rota-bookings-' + ymd(new Date()) + '.csv', bookingsCsv()));
+  $('backup-json').addEventListener('click', () => saveFile('charging-rota-backup-' + ymd(ukNow()) + '.json', backupJson()));
+  $('backup-csv').addEventListener('click', () => saveFile('charging-rota-bookings-' + ymd(ukNow()) + '.csv', bookingsCsv()));
   $('rl-keep').addEventListener('click', () => $('dlg-release').close());
   $('dlg-me').addEventListener('cancel', e => e.preventDefault());   // picking a name cannot be skipped
   $('soc-cancel').addEventListener('click', () => { if (!socRequired) $('dlg-soc').close(); });
@@ -2359,7 +2372,7 @@ async function init(){
   db.doc('house/powerwall').onSnapshot(snap => {
     powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
   }, fail);
-  const cutoff = ymd(addDays(new Date(), -CUTOFF_DAYS));
+  const cutoff = ymd(addDays(ukNow(), -CUTOFF_DAYS));
   db.collection('sessions').where('date', '>=', cutoff).onSnapshot(snap => {
     legacy = snap.docs.map(d => validSession(d.id, d.data())).filter(Boolean);
     combineSessions(); got(snap); render();
