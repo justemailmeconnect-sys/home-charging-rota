@@ -1,0 +1,42 @@
+rules_version = '2';
+// Home Charging Rota. Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Everyone signs in anonymously on their phone and joins once with the household code.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function doc(path) { return get(/databases/$(database)/documents/$(path)); }
+    function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    function owner() { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/config/owner).data.uids; }
+
+    // config/secret {code} holds the household code. Nobody can read it; only these rules compare against it.
+    match /config/secret { allow read, write: if false; }
+    // config/owner {uids: [...]} lists the owner's phones. Set it in the console.
+    match /config/owner { allow read: if member(); allow write: if false; }
+
+    match /members/{uid} {
+      allow read: if member() || (signedIn() && request.auth.uid == uid);
+      // Joining: your own document, with the right household code.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.code == get(/databases/$(database)/documents/config/secret).data.code;
+      // Picking your name once; after that it cannot change (the owner can reset it by deleting the document).
+      allow update: if signedIn() && request.auth.uid == uid
+        && (!('person' in resource.data) || request.resource.data.person == resource.data.person);
+      allow delete: if owner();
+    }
+
+    // Each phone's own bookings and notes: only that phone and the owner can change them.
+    match /bookings/{uid} { allow read: if member(); allow write: if member() && (request.auth.uid == uid || owner()); }
+    match /notes/{uid}    { allow read: if member(); allow write: if member() && (request.auth.uid == uid || owner()); }
+    match /sessions/{id}  { allow read: if member(); allow write: if owner(); }
+
+    // Shared household state.
+    match /cars/{id}    { allow read, write: if member(); }
+    match /parking/{id} { allow read, write: if member(); }
+    match /house/{id}   { allow read, write: if member(); }
+    match /slots/{id}   { allow read, write: if member(); }
+    match /leases/{id}  { allow read, write: if member(); }
+
+    // Push notification addresses (next step): each phone writes its own, nobody reads them from the app.
+    match /pushTokens/{uid} { allow read: if false; allow write: if signedIn() && request.auth.uid == uid; }
+  }
+}

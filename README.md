@@ -66,6 +66,15 @@ These are constants at the top of the script (`PEOPLE`, `CHARGERS`). Edit them t
 
 The Andersens supply 22 kW. Each car's own limit is its `kw` in `PEOPLE`: Ali's Cayenne takes 22 kW, every other car 11 kW. Booking estimates use the slower of the car and the charger.
 
+## The standalone app
+
+The same `index.html` also runs as an installable app on its own web address, with Firebase in place of Claude's database. It picks the backend itself: inside Claude it uses `claude.use("db")`, anywhere else it loads Firebase.
+
+- `public/` holds the app files: `manifest.webmanifest` (name, icon, full screen), `sw.js` (starts offline, fetches the newest page first so updates arrive on next open), `icons/`, and `firebase-config.json` (the Firebase web config, which is not secret).
+- `netlify.toml` copies `index.html` into `public/` and publishes it.
+- `firestore.rules` are the database rules. People sign in anonymously and join once with the household code kept in `config/secret`, which nobody can read; only the rules compare against it. `config/owner {uids}` lists the owner's phones.
+- Android: open the link in Chrome and tap Install. iPhone: open it in Safari, Share, Add to Home Screen, then open the icon and join.
+
 ## Not built yet
 
 - Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.

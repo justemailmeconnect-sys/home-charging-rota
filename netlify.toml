@@ -1,0 +1,26 @@
+# The standalone app. index.html at the repo root is the one page (also published as the Claude artifact);
+# the build copies it next to the app files in public/.
+[build]
+  publish = "public"
+  command = "cp index.html public/index.html"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/firebase-config.json"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"

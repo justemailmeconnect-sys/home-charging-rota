@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="only light">
 <meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#fbe9ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Charging">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Home Charging Rota</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
@@ -242,6 +250,8 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .postit.add b{font-size:20px;line-height:1}
 .postit.add:disabled{opacity:.5}
 #note-text{font:inherit;color:inherit;width:100%;resize:vertical;min-height:84px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff}
+/* install button shown in the browser before the app is installed */
+.install{align-self:flex-start}
 /* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
 .ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .ahead h3{font-size:15px}
@@ -340,6 +350,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 </svg>
 <main>
   <header>
+    <button class="btn primary install" id="install" type="button" hidden>Install the app</button>
     <div class="glass topbar">
       <span class="brand">
         <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-controls="side" aria-expanded="false">
@@ -522,6 +533,31 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <button class="btn primary" type="submit" id="ly-save">Save layout</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dlg-join" aria-labelledby="jn-title">
+  <form id="form-join">
+    <h3 id="jn-title">Join the household</h3>
+    <p class="muted small" style="margin:0">Enter the household code you were given. You only do this once on this phone.</p>
+    <label class="field">Household code
+      <input type="text" id="jn-code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    </label>
+    <p class="err" id="jn-err" role="alert"></p>
+    <div class="actions"><button class="btn primary" type="submit" id="jn-go">Join</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-ios" aria-labelledby="ios-title">
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <h3 id="ios-title">Add the rota to your Home Screen</h3>
+    <p class="small" style="margin:0">On iPhone the rota works as an app from your Home Screen. Do this first, then open it from the new icon and join there.</p>
+    <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+      <li>Tap the Share button at the bottom of Safari (the square with an arrow).</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Charging</b> from your Home Screen.</li>
+    </ol>
+    <div class="actions"><button class="btn" type="button" id="ios-anyway">Use it in Safari instead</button></div>
+  </div>
 </dialog>
 
 <dialog id="dlg-note" aria-labelledby="nt-title">
@@ -1619,7 +1655,9 @@ function renderUsage(){
 }
 async function saveFile(filename, data){
   $('admin-err').textContent = '';
-  const dl = await claudeUse('downloads');
+  const dl = backendKind === 'firebase' ? {save: async ({filename, data}) => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename;
+      document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }} : await claudeUse('downloads');
   if (!dl){ $('admin-err').textContent = 'Downloads are not available in this view. Open the rota in a browser signed in to Claude.'; return; }
   try { await dl.save({filename, data}); }
   catch (e) { if (!(e && (e.code === 'dismissed' || e.code === 'declined'))) $('admin-err').textContent = 'The file was not saved. Try again.'; }
@@ -1867,6 +1905,84 @@ function wire(){
   }
   $('more-nights').addEventListener('click', () => { shownNights = Math.min(MAX_NIGHTS, shownNights + 14); renderNights(); });
 }
+/* ======================================================================
+   Standalone app backend. Inside Claude the page uses Claude's shared database; opened from its own web
+   address (the installed app) it uses Firebase with the same calls: collection, doc, where, get, set,
+   update, delete, onSnapshot, plus acquire for short leases. Joining needs the household code, which only
+   the database rules can check (config/secret is unreadable to everyone).
+   ====================================================================== */
+const FIREBASE_VERSION = '10.12.2';
+let backendKind = 'claude';
+function loadScript(src){
+  return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('load ' + src)); document.head.append(s); });
+}
+function firebaseDb(fs){
+  const wrapDoc = ref => ({
+    id: ref.id, path: ref.path,
+    get: () => ref.get(), set: d => ref.set(d), update: d => ref.update(d), delete: () => ref.delete(),
+    onSnapshot: (next, err) => ref.onSnapshot(next, err),
+    /* A short lease, the same idea as Claude's acquire: a transaction on leases/{path}. */
+    acquire: async ({holder, ttlMs}) => {
+      const lease = fs.collection('leases').doc(ref.path.replace(/\//g, '__'));
+      return fs.runTransaction(async tx => {
+        const cur = await tx.get(lease), now = Date.now(), d = cur.exists ? cur.data() : null;
+        if (d && d.holder !== holder && d.expires > now) return {acquired: false};
+        tx.set(lease, {holder, expires: now + (ttlMs || 30000)});
+        return {acquired: true};
+      });
+    }
+  });
+  const wrapQuery = q => ({ onSnapshot: (next, err) => q.onSnapshot(next, err), get: () => q.get(),
+    where: (f, op, v) => wrapQuery(q.where(f, op, v)) });
+  const wrapCol = col => Object.assign(wrapQuery(col), { doc: id => wrapDoc(id ? col.doc(id) : col.doc()) });
+  return { collection: path => wrapCol(fs.collection(path)), doc: path => wrapDoc(fs.doc(path)) };
+}
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function connectFirebase(){
+  let cfg;
+  try { const r = await fetch('firebase-config.json', {cache:'no-store'}); if (r.ok) cfg = await r.json(); } catch (e) {}
+  if (!cfg || !cfg.apiKey) return {error:'The app is not connected to its database yet.'};
+  const base = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
+  await loadScript(base + 'firebase-app-compat.js');
+  await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
+  const app = firebase.initializeApp(cfg), auth = app.auth(), fs = app.firestore();
+  try { await fs.enablePersistence({synchronizeTabs: true}); } catch (e) {}   // works offline and opens instantly next time
+  const u = auth.currentUser || (await new Promise(ok => { const off = auth.onAuthStateChanged(x => { off(); ok(x); }); })) ||
+            (await auth.signInAnonymously()).user;
+  const uid = u.uid;
+  /* Join once per phone with the household code; the rules refuse a wrong code. */
+  let mine = await fs.collection('members').doc(uid).get().catch(() => null);
+  if (!mine || !mine.exists){
+    if (isIos() && !isInstalled() && !sessionStorageGet('ios-anyway')){
+      await new Promise(ok => { $('dlg-ios').showModal(); $('ios-anyway').onclick = () => { sessionStorageSet('ios-anyway', '1'); $('dlg-ios').close(); ok(); }; });
+    }
+    await new Promise(ok => {
+      $('dlg-join').addEventListener('cancel', e => e.preventDefault());
+      $('form-join').onsubmit = async ev => {
+        ev.preventDefault(); $('jn-err').textContent = ''; $('jn-go').disabled = true;
+        try { await fs.collection('members').doc(uid).set({code: $('jn-code').value.trim().toUpperCase(), at: new Date().toISOString()}); $('dlg-join').close(); ok(); }
+        catch (e) { $('jn-err').textContent = e && e.code === 'permission-denied' ? 'That code is not right. Check it with Abdul Haleem.' : 'That did not work. Check your connection and try again.'; }
+        $('jn-go').disabled = false;
+      };
+      $('dlg-join').showModal(); $('jn-code').focus();
+    });
+  }
+  let owners = [];
+  try { const o = await fs.doc('config/owner').get(); owners = (o.exists && o.data().uids) || []; } catch (e) {}
+  const user = { id: async () => uid, isOwner: async () => owners.includes(uid), can: async () => true };
+  return {db: firebaseDb(fs), user};
+}
+function sessionStorageGet(k){ try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function sessionStorageSet(k, v){ try { sessionStorage.setItem(k, v); } catch (e) {} }
+/* The installed app: register the service worker (offline start, quick updates) and offer Install where the browser allows. */
+function setupApp(){
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let prompt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('install').hidden = false; });
+  $('install').addEventListener('click', async () => { if (!prompt) return; prompt.prompt(); try { await prompt.userChoice; } catch (e) {} prompt = null; $('install').hidden = true; });
+  window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+}
 const claudeUse = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
 async function init(){
   applySky();
@@ -1875,11 +1991,17 @@ async function init(){
   document.addEventListener('visibilitychange', () => { if (!document.hidden) applySky(); });
   wire(); render();
   banner('Loading the shared rota…');
-  const use = claudeUse;
   let user = null;
-  try { const r = await Promise.all([use('db'), use('user')]); db = r[0]; user = r[1]; } catch (e) { db = null; }
+  if (window.claude && window.claude.use){
+    try { const r = await Promise.all([claudeUse('db'), claudeUse('user')]); db = r[0]; user = r[1]; } catch (e) { db = null; }
+  } else {
+    backendKind = 'firebase'; setupApp();
+    try { const r = await connectFirebase(); if (r.error){ banner(r.error); return; } db = r.db; user = r.user; }
+    catch (e) { db = null; }
+  }
   if (!db){
-    banner('The shared rota is not available in this view. Open the page signed in to Claude to see and change bookings.');
+    banner(backendKind === 'firebase' ? 'The rota cannot be reached. Check your connection and open it again.'
+      : 'The shared rota is not available in this view. Open the page signed in to Claude to see and change bookings.');
     return;
   }
   canWrite = true;
