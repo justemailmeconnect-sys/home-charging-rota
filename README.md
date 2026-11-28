@@ -4,7 +4,7 @@ A shared dashboard for a seven-car household with two Andersen chargers, two dri
 
 It shows:
 
-- **Notes** – short messages anyone can leave for the whole household. Each disappears 16 hours after it is written.
+- **Notes and alerts** – small pinned post-its in one row you swipe across, above tonight's chargers: alerts (peach) for you, notes (yellow) for everyone. Tap + Note to write one. Each note disappears 16 hours after it is written.
 
 - **Charging tonight** – a drawing of each charger. Tap a free one, pick your name and enter your battery level to book it for tonight. Underneath, **Booked ahead** lists everyone scheduled for the next two weeks by night. A booking made ahead moves up into tonight's chargers when its night comes.
 - **Batteries** – the Powerwall and each car's battery level (entered by hand for now).
