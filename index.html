@@ -474,9 +474,14 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <label class="field">Who is parking here
       <select id="pk-who"></select>
     </label>
-    <label class="field">Leaving at (optional)
+    <fieldset class="where" id="pk-when">
+      <legend class="small">When does it leave?</legend>
+      <label><input type="radio" name="pk-when" id="pk-leaving" value="time"> Leaving at</label>
+      <label><input type="radio" name="pk-when" id="pk-staying" value="none"> Not leaving</label>
+    </fieldset>
+    <label class="field" id="pk-time-field">Leaving time
       <input type="time" id="pk-leave">
-      <span class="muted small">The next time the car needs to get out. Leave blank if it is staying put.</span>
+      <span class="muted small">The next time the car needs to get out, so nobody blocks it in.</span>
     </label>
     <p class="err" id="pk-err" role="alert"></p>
     <div class="actions">
@@ -672,7 +677,7 @@ async function autoPark(who, driveId){
   for (let slot = d.spaces - 1; slot >= Math.max(0, d.spaces - 2); slot--){
     if (!occupant(d.id, slot)){
       await db.doc('parking/' + who).set({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:new Date().toISOString()});
-      return person(who).name + ' is now in a charging space on ' + d.name + '. Set a leaving time there if needed.';
+      return person(who).name + ' is now in a charging space on ' + d.name + '.' + (cur && cur.leave ? '' : ' Tap your car there to set your leaving time, or Not leaving.');
     }
   }
   return 'Booked, but both charging spaces on ' + d.name + ' are taken. Sort out the spaces in the Driveway section.';
@@ -688,7 +693,9 @@ function leaveTs(rec){
   const t = Date.parse(rec.updatedAt); if (isNaN(t)) return null;
   return nextOccurrence(rec.leave, t);
 }
+const NOT_LEAVING = 'none';   // stored as the leaving time when someone says the car is not leaving
 function leaveLabel(rec, now){
+  if (rec && rec.leave === NOT_LEAVING) return 'Not leaving';
   const ts = leaveTs(rec); if (ts == null) return '';
   if (ts < now) return 'Left at ' + rec.leave + '? Tap to clear';
   return 'Leaves ' + rec.leave + (new Date(ts).getDate() !== new Date(now).getDate() ? ' tomorrow' : '');
@@ -1057,7 +1064,7 @@ function renderDrive(){
     }
     const blocked = blockers(here);
     blocked.forEach(b => clashes.push(b.car.name + ' is behind ' + b.by.name + ' on ' + d.name +
-      (b.by.ts == null ? ', who has no leaving time' : ', who leaves later')));
+      (b.by.ts == null ? (parking[b.by.id] && parking[b.by.id].leave === NOT_LEAVING ? ', who is not leaving' : ', who has no leaving time set') : ', who leaves later')));
     here.forEach(c => { if (c.ts != null) order.push({name:c.name, ts:c.ts, t:parking[c.id].leave}); });
     for (let slot = d.spaces - 1; slot >= 0; slot--){
       const p = occupant(d.id, slot);
@@ -1071,7 +1078,7 @@ function renderDrive(){
         const lv = leaveLabel(parking[p.id], now), lts = leaveTs(parking[p.id]);
         if (lts != null && now - lts > 3600e3) attrs.class += ' gone';   // well past their leaving time: probably not here
         info.append(h('span', {class:'pname', text:p.name}),
-          h('span', {class:'meta', text: [soc, lv || 'No leaving time'].filter(Boolean).join(' \u00b7 ')}));
+          h('span', {class:'meta', text: [soc, lv || 'Leaving time not set'].filter(Boolean).join(' \u00b7 ')}));
         if (chargeable(d, slot)) info.append(h('span', {class:'tag', text:'Charging space'}));
         if (isBlocked) info.append(h('span', {class:'flag', text:'Blocked in'}));
       } else {
@@ -1312,16 +1319,37 @@ function openPark(d, slot){
   if (cur) sel.append(h('option', {value:'', text:'Nobody (empty this space)'}));
   const firstFree = PEOPLE.find(p => !parking[p.id]) || PEOPLE[0];
   sel.value = cur ? cur.id : (me && !parking[me] ? me : firstFree.id);
-  $('pk-leave').value = (parking[sel.value] && parking[sel.value].leave) || '';
+  showParkWhen();
   $('pk-err').textContent = '';
   $('dlg-park').showModal();
+}
+/* Fill the leaving choice from what is stored for the person picked; nothing is preselected when it was never set. */
+function showParkWhen(){
+  const r = parking[$('pk-who').value], leave = r ? r.leave || '' : '';
+  $('pk-staying').checked = leave === NOT_LEAVING;
+  $('pk-leaving').checked = /^\d{2}:\d{2}$/.test(leave);
+  $('pk-leave').value = /^\d{2}:\d{2}$/.test(leave) ? leave : '';
+  syncParkWhen();
+}
+function syncParkWhen(){
+  const who = $('pk-who').value;
+  $('pk-when').hidden = !who;
+  $('pk-time-field').hidden = !who || !$('pk-leaving').checked;
+  $('pk-leave').required = !!who && $('pk-leaving').checked;
 }
 async function submitPark(ev){
   ev.preventDefault();
   const who = $('pk-who').value, cur = occupant(parkAt.drive, parkAt.slot);
+  $('pk-err').textContent = '';
+  let leave = '';
+  if (who){
+    if ($('pk-staying').checked) leave = NOT_LEAVING;
+    else if ($('pk-leaving').checked && $('pk-leave').value) leave = $('pk-leave').value;
+    else { $('pk-err').textContent = $('pk-leaving').checked ? 'Enter the leaving time.' : 'Choose a leaving time, or Not leaving.'; return; }
+  }
   $('pk-save').disabled = true;
   try {
-    if (who) await db.doc('parking/' + who).set({drive:parkAt.drive, slot:parkAt.slot, leave:$('pk-leave').value || '', updatedAt:new Date().toISOString()});
+    if (who) await db.doc('parking/' + who).set({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:new Date().toISOString()});
     if (cur && cur.id !== who) await db.doc('parking/' + cur.id).delete();
     $('dlg-park').close();
   } catch (e) { $('pk-err').textContent = saveError(e); }
@@ -1614,7 +1642,8 @@ function wire(){
   $('bk-charger').addEventListener('input', syncFromCharger);
   $('form-park').addEventListener('submit', submitPark);
   $('pk-cancel').addEventListener('click', () => $('dlg-park').close());
-  $('pk-who').addEventListener('input', () => { const r = parking[$('pk-who').value]; $('pk-leave').value = (r && r.leave) || ''; });
+  $('pk-who').addEventListener('input', showParkWhen);
+  ['pk-leaving','pk-staying'].forEach(id => $(id).addEventListener('change', () => { $('pk-err').textContent = ''; syncParkWhen(); if ($('pk-leaving').checked) $('pk-leave').focus(); }));
   $('edit-layout').addEventListener('click', openLayout);
   $('form-layout').addEventListener('submit', submitLayout);
   $('ly-cancel').addEventListener('click', () => $('dlg-layout').close());
