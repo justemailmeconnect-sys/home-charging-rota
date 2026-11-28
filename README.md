@@ -17,7 +17,7 @@ The background is the real sky over Blackburn, worked out on each phone and repa
 
 - **Sun and moon** – the sun's height and position come from Blackburn's latitude and longitude, so sunrise and sunset match the published times all year (08:00 and 15:56 on 28 November, 04:40 and 21:45 at midsummer). The moon shows its real phase at night.
 - **Moments** – night, astronomical twilight (sun 18° to 12° below the horizon), nautical twilight (12° to 6°), blue hour (6° to 4°), civil twilight, sunrise or sunset, golden hour (up to 6° above), morning, midday and afternoon. Each has its own sky colours, set in `SKY` in the script. A line under the greeting names the moment and the next sunrise or sunset.
-- **Weather** – each phone reads the current Blackburn weather, wind speed and wind direction from Open-Meteo (free, no key) at most every 30 minutes and keeps the last reading for 3 hours. Inside Claude the page cannot reach Open-Meteo, so it shows a clear sky there.
+- **Weather** – `netlify/functions/weather.mts` reads the Blackburn weather, temperature, wind and tonight's low from Open-Meteo (free, no key) every 30 minutes and saves `house/weather`, which every phone follows. A phone asks Open-Meteo itself only if that reading is over 90 minutes old. A reading over 3 hours old is ignored and the sky shows clear. The temperature now shows in the line under the greeting.
 - **Weather in motion** (`weatherFx`) – drizzle, rain, sleet, snow and hail fall behind the glass, as light, moderate or heavy as the forecast says, slanted by the wind. Hail bounces once off the ground. Fog banks drift slowly sideways. Thunderstorms flash with lightning every 5 to 14 seconds, at most two flashes per strike. The falling weather is one canvas drawn up to 30 times a second, only while something is falling, and it stops while the app is in the background. Phones set to reduce motion get a still picture and no flashes.
 - **After dark** – from blue hour to the first light of dawn, text on the sky turns light and the glass panels firm up so the dark text in them stays readable.
 
@@ -29,7 +29,9 @@ On wide screens the section menu is a sidebar on the left. On phones it opens fr
 
 Everything is in one file, `index.html`: markup, styles and script. There is no build step.
 
-It is published as a Claude artifact. Shared data lives in the artifact's built-in database, reached with `claude.use("db")`, so the page only shows live data when opened as the artifact. Opened as a plain file it renders, but stays empty and read-only.
+It runs as an installable web app at https://home-charging-rota.netlify.app, with its shared data in Firebase (Firestore). Opened as a plain file it renders, but stays empty and read-only.
+
+An earlier version ran as a Claude artifact with Claude's built-in database. That version is retired: the artifact now only points people to the app, and opened inside Claude the page shows the same notice. Its old data (test battery levels from 27 November, no bookings) was left where it was.
 
 ### Data
 
@@ -43,6 +45,7 @@ It is published as a Claude artifact. Shared data lives in the artifact's built-
 | `parking/{personId}` | `{ drive, slot, leave, updatedAt }` – slot 0 is nearest the road; `leave` is a time, or `none` for not leaving |
 | `bookings/{viewerId}` | `{ items: { bookingId: { who, charger, drive, date, start, end, updatedAt } } }` – each person's own bookings |
 | `sessions/{id}` | `{ who, charger, date, start, end, updatedAt }` – older bookings, read only |
+| `house/weather` | `{ code, temp, windSpeed, windFrom, night, low, lowAt, at }` – written every 30 minutes by `netlify/functions/weather.mts` |
 
 A "night" runs midday to midday. A session's `date` is the day the night starts, so a 02:00 booking belongs to the evening before.
 
@@ -64,6 +67,9 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 - Each charger's cable only reaches its own driveway, so the driveway and charger pickers stay matched.
 - Booking a charger for tonight places that person in a free charging space on the chosen driveway. It never moves anyone else.
 - From 22:00 until the cheap window ends, if a charger is still free tonight, the page prompts anyone under 30% with nothing booked, with a button that books them straight in.
+- **Who needs a charger most tonight**: from midday until the cheap window ends, while a charger is free, Charging tonight ranks everyone with a known battery level and nothing booked tonight, one per free charger plus who is next. Score: 100 minus the battery level, +15 for leaving before 09:00 tomorrow, −10 for not leaving, −8 for each night already charged this week (Monday to Sunday). Cars at 80% or more are left out. The person at the top sees Book me; the owner can book anyone from there. The 10pm alert uses the same ranking (`netlify/lib/need.mts`).
+- **Frost**: when tonight's forecast low (18:00 to 09:00) is 2°C or colder, a post-it from 4pm says to set the car to warm up before leaving. It can be dismissed for the night. At 10pm, anyone parked with a leaving time before 10am also gets an alert.
+- **Charging in the cold**: tonight's estimates allow for the forecast low. Charging is taken as 90% efficient at 10°C or warmer, falling to 80% at −5°C, and the estimate says "allowing for −2°C". The bill split keeps the plain 90%.
 - The driveway clears every day at 15:00 (`DRIVE_RESET`): positions entered before the latest 3pm are ignored, so everyone's screen clears at once with nothing running in the background. After the reset, people whose car is not on the map are asked "Where is your car?" once per phone.
 - Parking a car needs a leaving time, or Not leaving.
 - People park only themselves: a free space, or their own car. Only the owner can move someone else or take them off the driveway. When the owner does (including by booking someone into tonight's charging space), that person's parking record gets `movedBy`/`movedAt`. The next time they open the rota they see "Abdul Haleem moved your car" with their new position, and their car is labelled until they tap Looks good (`reviewed: true`). A car taken off is stored as `removed: true` until they review it. The page cannot send push notifications to other people's phones.
@@ -89,7 +95,7 @@ The same `index.html` also runs as an installable app on its own web address, wi
 
 - Each phone turns alerts on from a post-it or the menu (a tap is required; on iPhone only from the Home Screen app, iOS 16.4+). Its Firebase Cloud Messaging address is saved in `pushTokens/{uid}` with the person.
 - After a change someone else should hear about, the app calls `POST /api/notify` (`netlify/functions/notify.mts`) with its Firebase sign-in token: `moved` (owner moved your car), `battery` (someone changed your level), `note` (new note, to everyone else), `parked` (anyone newly blocked in, once per situation, tracked in `notifyState/{person}`). The function checks each claim against the database before sending.
-- `netlify/functions/evening.mts` runs at 10pm London: low cars with nothing booked hear that a charger is free; the owner gets a one-line summary of tonight.
+- `netlify/functions/evening.mts` runs at 10pm London: if a charger is free, the people who need it most (one per free charger, by the ranking above) hear they are first in line; if frost is forecast, anyone parked to leave before 10am is told to set their car to warm up; the owner gets a one-line summary of tonight, with who is suggested and any frost.
 - The server signs in to Firebase with `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (Netlify environment variables, Functions scope). The web push key goes in `public/firebase-config.json` as `vapidKey`.
 - `netlify/lib/rota.mts` repeats a few constants from `index.html` (people, chargers, LOW, cheap window, 3pm reset); keep them in step.
 
@@ -116,20 +122,7 @@ Read-only battery level for the Enyaq through Škoda's free MyŠkoda Public API 
 ## Not built yet
 
 - Live battery levels for the Mini (BMW CarData, free, 50 requests a day). The Porsches have no official API; they stay manual unless a paid service such as Smartcar is used.
-- Running outside Claude. That needs hosting plus a database to replace the artifact's built-in one.
 
-## Access rules
+## Tests
 
-Publish with these capabilities so the booking lock holds:
-
-```json
-{"db": {"rules": [
-  {"path": "bookings", "read": "view", "write": "owner"},
-  {"path": "bookings/{self}", "read": "view", "write": "interact"},
-  {"path": "sessions", "write": "owner"},
-  {"path": "members", "read": "view", "write": "owner"},
-  {"path": "members/{self}", "read": "view", "write": "interact"},
-  {"path": "notes", "read": "view", "write": "owner"},
-  {"path": "notes/{self}", "read": "view", "write": "interact"}
-]}, "user": {}, "downloads": true}
-```
+`node tests/pure.test.mjs` checks the pure functions with no browser or database: sunrise and sunset against published Blackburn times, the moon, the twilight moments, weather codes, tonight's low, the ranking and charging in the cold. It runs the shared rules through both `index.html` and `netlify/lib/need.mts` so the app and the 10pm alert agree.

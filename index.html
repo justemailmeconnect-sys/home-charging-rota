@@ -205,6 +205,17 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .countdown .bar{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
 .countdown .bar i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--night-low),var(--fill-high))}
 
+/* who needs a charger most tonight, under the countdown */
+.suggest{margin:0 0 12px;padding:12px;border-radius:18px;background:var(--solid);border:1px solid var(--stroke);display:flex;flex-direction:column;gap:8px}
+.suggest h3{font-size:15px}
+.suggest ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.suggest li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.suggest li.next{opacity:.7}
+.suggest .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px}
+.suggest .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
+.suggest .why{grid-column:1;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.suggest .act{grid-column:2;grid-row:1 / 3;justify-self:end}
+
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .btn{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--solid);font-weight:600;font-size:13.5px;min-height:44px}
@@ -473,6 +484,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   <section class="board" id="sec-notes" aria-label="Notes and alerts">
     <div class="postits" id="postits" tabindex="0" aria-label="Notes and alerts, scroll sideways for more">
       <div class="nudge postit alert" id="nudge" role="status" hidden></div>
+      <div class="nudge postit alert" id="frost" role="status" hidden></div>
       <div class="nudge postit alert" id="parkme" role="status" hidden></div>
       <div class="nudge postit alert" id="moved" role="status" hidden></div>
       <div class="nudge postit alert" id="socby" role="status" hidden></div>
@@ -494,6 +506,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <div class="line"><span id="cd-text"></span><b id="cd-time"></b></div>
       <div class="bar" aria-hidden="true"><i id="cd-bar"></i></div>
     </div>
+    <div class="suggest" id="suggest" hidden></div>
     <p class="muted small" style="margin:0 0 12px">Tap a free charger to book it for the cheap window, 23:30 to 05:30.</p>
     <div class="units" id="units"></div>
     <div class="ahead">
@@ -855,27 +868,37 @@ function ago(iso){
   return d + (d === 1 ? ' day ago' : ' days ago');
 }
 /* What a session will do for a car: from its level at the start to where it ends up, or when it is full.
-   AC power x hours x efficiency, capped by the space left in that car's battery. */
-function chargePlan(who, chargerId, start, end, soc){
+   AC power x hours x efficiency, capped by the space left in that car's battery.
+   night (optional, YYYY-MM-DD): when it is tonight and the forecast low is known, charging is assumed a little less
+   efficient in the cold (see chargeEff), and the text says so. */
+function chargePlan(who, chargerId, start, end, soc, night){
   const p = person(who), kw = rate(who, chargerId), sp = span(start, end), hrs = (sp[1] - sp[0]) / 60;
   if (!p || hrs <= 0) return null;
-  const add = kw * hrs * CHARGE_EFF;
-  if (typeof soc !== 'number' || !p.kwh) return {kwh: Math.min(add, p.kwh || add), text: 'Adds up to ' + Math.round(Math.min(add, p.kwh || add)) + ' kWh'};
+  const eff = night ? chargeEff(night) : CHARGE_EFF, lo = night ? lowFor(night) : null;
+  const cold = lo && eff < CHARGE_EFF - .004 ? ', allowing for ' + fmtTemp(lo.min) : '';
+  const add = kw * hrs * eff;
+  if (typeof soc !== 'number' || !p.kwh) return {kwh: Math.min(add, p.kwh || add), text: 'Adds up to ' + Math.round(Math.min(add, p.kwh || add)) + ' kWh' + cold};
   const room = Math.max(0, (100 - soc) / 100 * p.kwh), kwh = Math.min(add, room);
   const endSoc = Math.min(100, Math.round(soc + kwh / p.kwh * 100));
   if (add >= room){
-    const mins = Math.round(room / (kw * CHARGE_EFF) * 60), full = (off(start) + mins + 720) % 1440;
-    return {kwh: kwh, text: Math.round(soc) + '% to 100%, full by ' + pad(Math.floor(full / 60)) + ':' + pad(full % 60)};
+    const mins = Math.round(room / (kw * eff) * 60), full = (off(start) + mins + 720) % 1440;
+    return {kwh: kwh, text: Math.round(soc) + '% to 100%, full by ' + pad(Math.floor(full / 60)) + ':' + pad(full % 60) + cold};
   }
-  return {kwh: kwh, text: Math.round(soc) + '% to ' + endSoc + '% by ' + end};
+  return {kwh: kwh, text: Math.round(soc) + '% to ' + endSoc + '% by ' + end + cold};
 }
+/* Batteries take charge less efficiently in the cold: 90% at 10°C or warmer, falling to 80% at -5°C or colder. */
+function chargeEff(night){
+  const lo = lowFor(night);
+  return lo ? CHARGE_EFF - .1 * Math.min(1, Math.max(0, (10 - lo.min) / 15)) : CHARGE_EFF;
+}
+const fmtTemp = v => (Math.round(v) < 0 ? '−' + Math.abs(Math.round(v)) : String(Math.round(v))) + '°C';
 /* The level to plan from: the car's latest reading if it is newer than the booking, else the level given when booking. */
 function planSoc(s){
   const c = cars[s.who], cur = c && typeof c.soc === 'number' ? c : null;
   if (cur && (!s.updatedAt || Date.parse(cur.updatedAt) >= Date.parse(s.updatedAt))) return cur.soc;
   return typeof s.soc === 'number' ? s.soc : (cur ? cur.soc : null);
 }
-function planText(s){ const pl = chargePlan(s.who, s.charger, s.start, s.end, planSoc(s)); return pl ? pl.text : ''; }
+function planText(s){ const pl = chargePlan(s.who, s.charger, s.start, s.end, planSoc(s), s.date); return pl ? pl.text : ''; }
 
 /* ---------- state ---------- */
 let cars = {};         // id -> {soc, updatedAt}
@@ -1413,7 +1436,7 @@ function markJustBooked(tile, ds, chId){
   tile.classList.add('just-booked'); tile.style.setProperty('--since', -since + 'ms');
 }
 function renderTonight(){
-  renderCountdown();
+  renderCountdown(); renderSuggest();
   const ds = currentNight(), d = parseYmd(ds);
   $('tonight-date').textContent = nice(d) + ' into ' + nice(addDays(d, 1));
   $('units').replaceChildren(...CHARGERS.map(ch => unitTile(ds, ch)));
@@ -1756,7 +1779,7 @@ function renderPushAsk(){
       h('button', {class:'btn', type:'button', text:'Not now', onclick: () => { try { localStorage.setItem('rota-push-asked', '1'); } catch (e) {} render(); }})));
 }
 function renderNudge(){
-  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs(); renderPushAsk();
+  renderFrost(); renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs(); renderPushAsk();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
@@ -1775,6 +1798,71 @@ function renderNudge(){
       h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book me' : 'Book ' + p.name),
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
+/* ---------- who needs a charger most tonight ----------
+   The same rules as netlify/lib/need.mts, which the 10pm alert uses; keep the two in step (tests/pure.test.mjs
+   runs the same cases through both). */
+const FULL_ENOUGH = 80;   // a car at or above this level is never suggested
+const FROST_AT = 2;       // °C: at or below this overnight, warn about frost
+/* Higher means more need: 100 - battery, +15 for leaving before 09:00 tomorrow, -10 for not leaving,
+   -8 per night already charged this week (Monday to Sunday). */
+const needScore = x => (100 - x.soc) + (x.early ? 15 : 0) - (x.notLeaving ? 10 : 0) - 8 * x.weekN;
+function rankNeed(list){ return list.filter(x => x.soc < FULL_ENOUGH).sort((a, b) => needScore(b) - needScore(a) || a.soc - b.soc); }
+/* Everyone with a known battery level and nothing booked tonight, most need first. */
+function needList(){
+  const night = currentNight(), now = Date.now(), wk = weekOf(night), afterReset = nowOff() >= off(DRIVE_RESET);
+  const booked = new Set(sessions.filter(s => s.date === night).map(s => s.who));
+  const t = addDays(parseYmd(night), 1); t.setHours(9, 0, 0, 0);
+  const early = ukToMs(t);
+  return rankNeed(PEOPLE.filter(p => cars[p.id] && typeof cars[p.id].soc === 'number' && !booked.has(p.id)).map(p => {
+    const c = cars[p.id], r = parking[p.id], lt = leaveTs(r);
+    return {id:p.id, soc:Math.round(c.soc), early: lt != null && lt > now && lt <= early, notLeaving: !!(r && r.leave === NOT_LEAVING),
+      weekN: sessions.filter(s => s.who === p.id && s.date !== night && weekOf(s.date) === wk).length,
+      leave: r && /^\d{2}:\d{2}$/.test(r.leave || '') ? r.leave : '', away: afterReset && !r,
+      old: !c.updatedAt || now - Date.parse(c.updatedAt) > OLD_READING_HOURS * 3600e3};
+  }));
+}
+function needWhy(x){
+  return [x.soc + '%' + (x.old ? ' (old reading)' : ''),
+    x.early ? 'leaves ' + x.leave : x.notLeaving ? 'not leaving' : x.leave ? 'leaves ' + x.leave : '',
+    x.weekN ? x.weekN + (x.weekN === 1 ? ' night' : ' nights') + ' this week' : 'no charge yet this week',
+    x.away ? 'not on the drive' : ''].filter(Boolean).join(' · ');
+}
+/* Under the countdown, from midday until the cheap window ends, while a charger is still free tonight:
+   who needs it most (one per free charger), and who is next. Read-only hints; the owner can book anyone from here. */
+function renderSuggest(){
+  const box = $('suggest'); box.replaceChildren();
+  const night = currentNight(), n = nowOff();
+  const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
+  const free = CHARGERS.filter(c => !taken.has(c.id) && drives().some(d => d.charger === c.id));
+  const list = n >= 0 && n < off(CHEAP[1]) && free.length ? needList() : [];
+  box.hidden = !list.length;
+  if (box.hidden) return;
+  const ol = h('ol');
+  list.slice(0, free.length + 1).forEach((x, i) => {
+    const p = person(x.id), first = i < free.length, canBook = first && canWrite && myId && (amOwner || x.id === me);
+    ol.append(h('li', {class: first ? '' : 'next'},
+      h('span', {class:'who', style:'--who:' + p.color}, h('i'), p.name),
+      h('span', {class:'why', text: needWhy(x)}),
+      canBook ? h('button', {class:'btn primary act', type:'button', text: x.id === me ? 'Book me' : 'Book ' + p.name,
+          onclick: () => openBook(null, night, free[0].id, {quick:true, who:x.id})})
+        : h('span', {class:'muted small act', text: first ? 'First in line' : 'Next'})));
+  });
+  box.append(h('h3', {text: free.length > 1 ? 'Who needs a charger most tonight' : 'Who needs ' + free[0].name + ' most tonight'}), ol,
+    h('p', {class:'muted small', style:'margin:0', text:'Ranked by battery level, an early start tomorrow and nights already charged this week.'}));
+}
+/* Frost forecast tonight: from 4pm until the cheap window ends, a post-it saying to set the car to warm up. */
+function renderFrost(){
+  const box = $('frost'); box.replaceChildren(); box.hidden = true;
+  const night = currentNight(), lo = lowFor(night);
+  if (!lo || lo.min > FROST_AT || nowOff() < off('16:00')) return;
+  try { if (localStorage.getItem('rota-frost') === night) return; } catch (e) {}
+  box.hidden = false;
+  box.append(h('h2', {text:'Frost tonight'}),
+    h('p', {text:'Down to ' + fmtTemp(lo.min) + (lo.at ? ' around ' + lo.at : '') + '. Set your car to warm up before you leave, so the windows are clear and the battery is warm.'}),
+    h('div', {class:'btns'}, h('button', {class:'btn', type:'button', text:'OK', onclick: () => {
+      try { localStorage.setItem('rota-frost', night); } catch (e) {} box.hidden = true; }})));
+}
+
 /* ---------- the sky: Blackburn's real sun, moon and weather ---------- */
 const HOME = {lat:53.748, lon:-2.482};   // Blackburn
 const RAD = Math.PI / 180;
@@ -2124,24 +2212,54 @@ function paintSky(sc){
     : W.cover > .5 ? 'linear-gradient(180deg,' + cssRgb(cc, .55) + ' 0%,' + cssRgb(cc, .25) + ' 55%,' + cssRgb(cc, 0) + ' 100%)' : 'none';
   return cc;
 }
-/* Weather for Blackburn from Open-Meteo (free, no key), fetched by this phone at most every 30 minutes.
-   Inside Claude the page cannot reach it, so the sky shows clear weather there. */
-const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + HOME.lat + '&longitude=' + HOME.lon + '&current=weather_code,wind_speed_10m,wind_direction_10m&timezone=Europe%2FLondon';
-const WEATHER_KEY = 'rota-weather';
+/* Weather for Blackburn. A server job (netlify/functions/weather.mts) reads Open-Meteo every 30 minutes and saves
+   house/weather, which every phone follows (useServerWeather). Only if that reading is over 90 minutes old does a
+   phone ask Open-Meteo itself (loadWeather), at most every 30 minutes, and never in its first 20 seconds, while the
+   shared reading is still arriving. A reading carries the weather, the temperature now, and tonight's low. */
+const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + HOME.lat + '&longitude=' + HOME.lon +
+  '&current=weather_code,temperature_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m&past_days=1&forecast_days=2&timezone=Europe%2FLondon';
+const WEATHER_KEY = 'rota-weather', BOOTED = Date.now();
 let weatherNow = null, weatherAsk = 0;
 try { const w = JSON.parse(localStorage.getItem(WEATHER_KEY) || 'null'); if (w && WEATHER[w.kind] && Number.isFinite(w.at)) weatherNow = w; } catch (e) {}
+const finite = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+function nextDayYmd(date){ return ymd(addDays(parseYmd(date), 1)); }
+/* The lowest hourly temperature from 18:00 on the night's date to 09:00 the next morning (same as need.mts). */
+function overnightLow(times, temps, night){
+  const from = night + 'T18:00', to = nextDayYmd(night) + 'T09:00';
+  let min = null, at = null;
+  times.forEach((t, i) => { const v = temps[i]; if (typeof t === 'string' && t >= from && t < to && Number.isFinite(v) && (min === null || v < min)){ min = v; at = t.slice(11, 16); } });
+  return min === null ? null : {min, at};
+}
+/* Tonight's forecast low from a reading under 3 hours old, when that reading is for this night. */
+function lowFor(night){
+  const w = weatherNow;
+  if (!w || Date.now() - w.at > 3 * 3600e3 || w.night !== night || finite(w.low) === null) return null;
+  return {min: w.low, at: w.lowAt || ''};
+}
+function takeWeather(w){
+  weatherNow = w;
+  try { localStorage.setItem(WEATHER_KEY, JSON.stringify(w)); } catch (e) {}
+  applySky(); render();
+}
+function useServerWeather(d){
+  const at = d && Date.parse(d.at), code = d ? finite(d.code) : null, kind = code === null ? null : weatherKind(code);
+  if (!kind || !(Date.now() - at < 90 * 60000)) return;
+  takeWeather({kind, strength: weatherStrength(code), wind: windPush(finite(d.windSpeed), finite(d.windFrom)), at,
+    temp: finite(d.temp), night: typeof d.night === 'string' ? d.night : '', low: finite(d.low), lowAt: typeof d.lowAt === 'string' ? d.lowAt : '', shared: true});
+}
 async function loadWeather(){
-  if (Date.now() - weatherAsk < 30 * 60000 || (weatherNow && Date.now() - weatherNow.at < 30 * 60000)) return;
-  weatherAsk = Date.now();
+  const now = Date.now();
+  if (now - BOOTED < 20000 || now - weatherAsk < 30 * 60000 || (weatherNow && now - weatherNow.at < (weatherNow.shared ? 90 : 30) * 60000)) return;
+  weatherAsk = now;
   try {
     const r = await fetch(WEATHER_URL, {cache:'no-store'});
     if (!r.ok) return;
     const j = await r.json(), c = (j && j.current) || {}, code = Number(c.weather_code), kind = weatherKind(code);
     if (!kind) return;
-    weatherNow = {kind, strength: weatherStrength(code), wind: windPush(Number(c.wind_speed_10m), Number(c.wind_direction_10m)), at: Date.now()};
-    try { localStorage.setItem(WEATHER_KEY, JSON.stringify(weatherNow)); } catch (e) {}
-    applySky();
-  } catch (e) { /* offline, or not allowed here: keep the last reading */ }
+    const night = currentNight(), lo = j.hourly ? overnightLow(j.hourly.time || [], j.hourly.temperature_2m || [], night) : null;
+    takeWeather({kind, strength: weatherStrength(code), wind: windPush(Number(c.wind_speed_10m), Number(c.wind_direction_10m)), at: Date.now(),
+      temp: finite(c.temperature_2m), night, low: lo ? lo.min : null, lowAt: lo ? lo.at : ''});
+  } catch (e) { /* offline: keep the last reading */ }
 }
 const ukClock = ms => { const p = ukParts(ms); return pad(p.hour) + ':' + pad(p.minute); };
 function applySky(){
@@ -2159,6 +2277,7 @@ function applySky(){
   const t = sc.t, next = t.rise != null && now < t.rise ? 'sunrise ' + ukClock(t.rise)
     : t.set != null && now < t.set ? 'sunset ' + ukClock(t.set) : 'sunrise ' + ukClock(sunTimes(now + 86400000).rise);
   const parts = [sc.moment];
+  if (weatherNow && now - weatherNow.at < 3 * 3600e3 && finite(weatherNow.temp) !== null) parts.push(fmtTemp(weatherNow.temp));
   if (weatherNow && sc.kind !== 'clear'){
     const st = weatherNow.strength, falls = !!sc.W.fall && !sc.W.lightning;
     parts.push((falls && st < .45 ? 'light ' : falls && st >= 1 ? 'heavy ' : '') + WEATHER[sc.kind].label.toLowerCase());
@@ -2208,7 +2327,7 @@ function socHint(){
 function showEnergy(){
   const c = charger($('bk-charger').value);
   const raw = $('bk-soc').value.trim(), soc = raw === '' ? null : Number(raw);
-  const pl = c ? chargePlan($('bk-who').value, c.id, CHEAP[0], CHEAP[1], Number.isFinite(soc) ? soc : null) : null;
+  const pl = c ? chargePlan($('bk-who').value, c.id, CHEAP[0], CHEAP[1], Number.isFinite(soc) ? soc : null, $('bk-night').value) : null;
   $('bk-energy').textContent = pl ? CHEAP[0] + ' to ' + CHEAP[1] + ' at ' + rate($('bk-who').value, c.id) + ' kW. ' + pl.text + '.' : '';
 }
 function openBook(s, date, chargerId, opts){
@@ -3035,12 +3154,15 @@ async function init(){
   banner('Loading the shared rota…');
   let user = null;
   if (window.claude && window.claude.use){
-    try { const r = await Promise.all([claudeUse('db'), claudeUse('user')]); db = r[0]; user = r[1]; } catch (e) { db = null; }
-  } else {
-    backendKind = 'firebase'; setupApp();
-    try { const r = await connectFirebase(); if (r.error){ banner(r.error); return; } db = r.db; user = r.user; }
-    catch (e) { db = null; }
+    /* The Claude version is retired: the household's rota is the app on its own address, with Firebase. */
+    const b = $('banner');
+    b.replaceChildren('The rota has moved. Open it at ', h('a', {href:'https://home-charging-rota.netlify.app/', target:'_blank', rel:'noopener', text:'home-charging-rota.netlify.app'}), '.');
+    b.hidden = false;
+    return;
   }
+  backendKind = 'firebase'; setupApp();
+  try { const r = await connectFirebase(); if (r.error){ banner(r.error); return; } db = r.db; user = r.user; }
+  catch (e) { db = null; }
   if (!db){
     banner(backendKind === 'firebase' ? 'The rota cannot be reached. Check your connection and open it again.'
       : 'The shared rota is not available in this view. Open the page signed in to Claude to see and change bookings.');
@@ -3090,6 +3212,7 @@ async function init(){
   }, fail);
   if (backendKind === 'firebase') db.doc('house/tesla').onSnapshot(snap => { teslaDoc = snap.exists ? snap.data() : null; render(); }, () => {});
   if (backendKind === 'firebase') db.doc('house/skoda').onSnapshot(snap => { skodaDoc = snap.exists ? snap.data() : null; render(); }, () => {});
+  db.doc('house/weather').onSnapshot(snap => useServerWeather(snap.exists ? snap.data() : null), () => {});
   db.collection('notes').onSnapshot(snap => {
     const next = {};
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
