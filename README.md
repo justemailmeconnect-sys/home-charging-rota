@@ -91,7 +91,7 @@ Read-only battery levels for the Teslas and the Powerwall through the Tesla Flee
 - Netlify environment variables (Functions scope): `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`.
 - The owner taps Connect a Tesla account in the Owner section (`/api/tesla/start`, then Tesla's sign-in, then `/api/tesla/callback`). Tokens are kept in Firestore `tesla/{account}`, which no app user can read. `house/tesla` holds the device list, which person each car feeds (`map`), and the month's usage.
 - `netlify/functions/tesla-poll.mts` runs every 15 minutes and reads only what is due. Sleeping cars are never woken.
-- **Never charged:** every Fleet API request goes through `teslaFetch()`, which counts it in `teslaUsage/{YYYY-MM}` and refuses past 85% of `MONTHLY_BUDGET` (3000). From 60% it slows to saving mode. Change the budget in `netlify/lib/tesla.mts` once Tesla's dashboard shows the real cost per request.
+- **Never charged:** every Fleet API request goes through `teslaFetch()`, which counts it in `teslaUsage/{YYYY-MM}` and refuses past 85% of `MONTHLY_BUDGET` (1200, so 1,020 requests). From 60% it slows to saving mode. Change the budget in `netlify/lib/tesla.mts` once Tesla's dashboard shows the real cost per request.
 - Cars fed by Tesla skip the opening charge question while their reading is under a day old; tiles say "From Tesla".
 
 ## Not built yet

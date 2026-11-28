@@ -19,7 +19,10 @@ export const AUTHORIZE = "https://auth.tesla.com/oauth2/v3/authorize"
 export const REDIRECT = "https://home-charging-rota.netlify.app/api/tesla/callback"
 export const DOMAIN = "home-charging-rota.netlify.app"
 export const SCOPES = "openid offline_access vehicle_device_data energy_device_data"
-export const MONTHLY_BUDGET = 3000          // requests; at Tesla's older $1 per 500 rate that is about $6, under the ~£8 allowance
+/* Requests a month. Stops at 85% (1,020). At Tesla's older published rate ($1 per 500) that is about £1.60, five times
+   under the ~£8 monthly allowance, so even if the real price per request were several times higher it would still be
+   covered. Raise it once Tesla's developer dashboard shows what a month actually costs. */
+export const MONTHLY_BUDGET = 1200
 export const SAVING_AT = 0.6, STOP_AT = 0.85
 
 export const clientId = () => Netlify.env.get("TESLA_CLIENT_ID") || ""
