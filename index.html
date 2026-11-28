@@ -236,8 +236,9 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .unit-art.live .flow{display:inline}
 @keyframes led-pulse{0%,100%{opacity:.35}50%{opacity:.95}}
 @keyframes trail-run{to{stroke-dashoffset:-100}}
-.unit-art .port-ring{stroke:var(--led);stroke-width:2.2}
-.unit-art .port-glow{stroke:var(--led);stroke-width:5;opacity:.8}
+.unit-art .port-light{fill:var(--led)}
+.unit-art circle.port-light{fill:none;stroke:var(--led)}
+.unit-art .port-light.glow{opacity:.85}
 .unit-art .trail{display:none;fill:none;stroke:var(--led);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:16 84}
 .unit-art .trail.soft{stroke-width:7;opacity:.75}
 @keyframes flow-down{from{stroke-dashoffset:18}to{stroke-dashoffset:-100}}
@@ -1169,7 +1170,7 @@ function unitArt(state, color, finish, car){
   const led = state === 'live' ? 'var(--emerald)' : state === 'waiting' ? 'var(--unit-led-wait)' : state === 'booked' ? (color || 'var(--ink)') : 'var(--unit-led-idle)';
   const carbon = finish === 'carbon', body = carbon ? 'black' : 'stone';
   const svg = el('svg', {viewBox:'0 0 200 310', class:'unit-art ' + state, style:'--led:' + led, 'aria-hidden':'true'});
-  const cable = car ? 'M100 210 C100 238 104 259 124 259' : 'M100 210 C100 236 132 232 132 254 C132 270 110 266 96 260';
+  const cable = car ? 'M100 210 C97 262 116 296 136 288 C142 285 145 279 146 272' : 'M100 210 C100 236 132 232 132 254 C132 270 110 266 96 260';
   svg.append(
     el('rect', {x:'50', y:'36', width:'114', height:'180', rx:'30', fill:'var(--unit-wall)', filter:'url(#u-soft)'}),       // shadow on the wall
     el('rect', {x:'47', y:'25', width:'112', height:'180', rx:'30', fill:'url(#u-' + body + '-side)'}),                   // the unit's depth
@@ -1189,12 +1190,14 @@ function unitArt(state, color, finish, car){
     el('rect', {x:'78', y:'190', width:'44', height:'6', rx:'3', class:'glow', filter:'url(#u-led-blur)'}),                 // status light
     el('rect', {x:'80', y:'191', width:'40', height:'4', rx:'2', class:'led'}),
     el('rect', {x:'88', y:'202', width:'24', height:'10', rx:'4', fill:'var(--unit-cable)'}),                              // cable gland
+    ...(car ? [carPort(el, car)] : []),
     el('path', {d:cable, fill:'none', stroke:'url(#u-cable)', 'stroke-width':'10', 'stroke-linecap':'round'}),          // cable
-    el('path', {d:'M101 212 C101 236 129 233 129 254', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'}),
+    car ? el('path', {d:'M101 212 C99 254 112 284 130 288', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'})
+        : el('path', {d:'M101 212 C101 236 129 233 129 254', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'}),
     /* charging: a green light runs down the black cable to the plug, again and again */
     el('path', {d:cable, class:'flow soft', pathLength:'100', filter:'url(#u-led-blur)'}),
     el('path', {d:cable, class:'flow', pathLength:'100'}),
-    car ? carPort(el, car) :
+    car ? (car.model === 'mini' ? '' : '') :
     el('g', {transform:'rotate(14 86 278)'},                                                                                // plug, hanging
       el('rect', {x:'74', y:'250', width:'26', height:'38', rx:'11', fill:'var(--unit-cable)'}),
       el('rect', {x:'77', y:'254', width:'6', height:'30', rx:'3', fill:'rgba(255,255,255,.14)'}),
@@ -1203,70 +1206,130 @@ function unitArt(state, color, finish, car){
   if (car) svg.classList.add('plugged');
   return svg;
 }
-/* The rear quarter of a car, its charge port door open and the charger's plug pushed home, seen through
-   a round window tucked under the charger: crisp edges, no glow. */
+/* Each car's own charge port, drawn as on the real car and seen through a round window under the
+   charger, with the charger's Type 2 plug pushed home. All are UK cars with a CCS2 socket: the round
+   Type 2 part (under the plug) and the two-pin DC part below it. The port's status light shows in the
+   charger's colour (blue while waiting, green while charging):
+   - Tesla Model 3: left rear; the door is part of the tail light; the light is the "T" above the socket.
+   - Škoda Enyaq Coupé: right rear wing, body-coloured door; a status LED beside the socket.
+   - Mini Cooper E: right rear side panel; a lit ring round the socket.
+   - Porsche Cayenne Electric: rear wing, electric flap that slides down; a light strip in the port.
+   - Porsche Taycan: front wing behind the wheel, electric door that slides down; a light strip in the port. */
 function carPort(el, car){
-  if (car.model === 'model3') return teslaPort(el, car);
-  const paint = car.paint || 'var(--black)';
-  const panel = 'M126 320 C113 300 112 266 120 246 C124 238 132 233 146 229 C170 224 200 222 230 222 L230 320 Z';   // rounded rear end
-  const door = 'M166 250 Q165 247.5 168 246.8 L177 244.2 Q180.5 243.4 180.5 246.6 L180.5 270.6 Q180.5 273.8 177 273 L168 270.6 Q165 269.8 166 267.4 Z';
-  const spokes = [0, 72, 144, 216, 288].map(a => { const r = (a - 90) * Math.PI / 180;
-    return el('line', {x1: 172 + Math.cos(r) * 5, y1: 302 + Math.sin(r) * 5, x2: 172 + Math.cos(r) * 17, y2: 302 + Math.sin(r) * 17, stroke:'rgba(255,255,255,.22)', 'stroke-width':'2.6', 'stroke-linecap':'round'}); });
+  const paint = car.paint || 'var(--black)', P = PORT_SCENES[car.model] || PORT_SCENES.generic;
+  const sc = P(el, paint), flip = sc.side === 'left';   // left-side ports: the car faces the other way
+  const spokes = (cx, cy, r0, r1, n, w) => Array.from({length:n}, (_, i) => { const a = (i * 360 / n - 90) * Math.PI / 180;
+    return el('line', {x1: cx + Math.cos(a) * r0, y1: cy + Math.sin(a) * r0, x2: cx + Math.cos(a) * r1, y2: cy + Math.sin(a) * r1, stroke:'rgba(255,255,255,.24)', 'stroke-width': w, 'stroke-linecap':'round'}); });
+  const wheel = sc.wheel ? [
+    el('path', {d:'M' + (sc.wheel[0] - 31) + ' ' + (sc.wheel[1] - 2) + ' A31 31 0 0 1 ' + (sc.wheel[0] + 31) + ' ' + (sc.wheel[1] - 2) + ' Z', fill: sc.arch || '#0d0d0e'}),
+    el('circle', {cx: sc.wheel[0], cy: sc.wheel[1], r:'27', fill:'#1b1b1d'}),
+    el('circle', {cx: sc.wheel[0], cy: sc.wheel[1], r:'19', fill:'url(#u-rim)'}), ...spokes(sc.wheel[0], sc.wheel[1], 5, 17, sc.spokes || 5, sc.spokeW || 2.6),
+    el('circle', {cx: sc.wheel[0], cy: sc.wheel[1], r:'4', fill:'#8a8e95'})] : [];
+  const car_ = el('g', flip ? {transform:'translate(302 0) scale(-1 1)'} : {}, ...sc.under, ...wheel, ...sc.over);
   return el('g', {},
-    el('circle', {cx:'158', cy:'264', r:'50', fill:paint, opacity:'.22', filter:'url(#u-car-halo)'}),                   // a very soft glow around the car
+    el('circle', {cx:'151', cy:'262', r:'50', fill:paint, opacity:'.22', filter:'url(#u-car-halo)'}),                   // a very soft glow around the car
     el('g', {'clip-path':'url(#u-car-window)'},
-    el('path', {d:'M150 226 C172 215 200 210 230 210 L230 223 C196 223 168 225 150 227 Z', fill:'var(--car-glass)'}),        // a sliver of rear glass
-    el('path', {d:panel, fill:paint}),                                                                                      // the body panel
-    el('path', {d:panel, fill:'url(#u-car-shade)'}),
-    el('path', {d:'M124 242 C142 234 180 230 230 229', fill:'none', stroke:'rgba(0,0,0,.18)', 'stroke-width':'1.2'}),    // shoulder crease
-    el('path', {d:'M121 247 C125 239 132 235 142 232 L143 237 C134 240 128 244 125 251 Z', fill:'var(--car-tail)'}),     // a sliver of tail light
-    el('circle', {cx:'172', cy:'302', r:'31', fill:'#0d0d0e'}),                                                              // wheel arch
-    el('circle', {cx:'172', cy:'302', r:'27', fill:'#1b1b1d'}),                                                              // tyre
-    el('circle', {cx:'172', cy:'302', r:'19', fill:'url(#u-rim)'}), ...spokes,
-    el('circle', {cx:'172', cy:'302', r:'4', fill:'#8a8e95'}),
-    el('path', {d:door, fill:paint, stroke:'rgba(0,0,0,.45)', 'stroke-width':'1'}),                                        // the port door, swung open
-    el('path', {d:door, fill:'url(#u-car-shade)'}),
-    el('circle', {cx:'151', cy:'259', r:'12', fill:'#0b0b0c', stroke:'rgba(0,0,0,.5)', 'stroke-width':'1'}),             // the port
-    el('circle', {cx:'151', cy:'259', r:'12', fill:'none', class:'port-glow', filter:'url(#u-led-blur)'}),
-    el('circle', {cx:'151', cy:'259', r:'10.5', fill:'none', class:'port-ring'}),
-    el('rect', {x:'121', y:'250', width:'29', height:'18', rx:'7', fill:'var(--unit-cable)'}),                              // the plug, pushed in
-    el('rect', {x:'124', y:'253', width:'20', height:'4', rx:'2', fill:'rgba(255,255,255,.16)'}),
-    el('rect', {x:'144', y:'252', width:'3', height:'14', rx:'1.5', fill:'rgba(255,255,255,.1)'})));
+      car_,
+      ...(sc.light || []),
+      ...(sc.dc === false ? [] : [
+        el('path', {d:'M144 266 h14 a7 7 0 0 1 0 14 h-14 a7 7 0 0 1 0 -14 Z', fill:'#2a2b2e', stroke:'rgba(255,255,255,.14)', 'stroke-width':'.8'}),   // CCS2 DC part
+        el('circle', {cx:'145.5', cy:'273', r:'3.2', fill:'#060606'}), el('circle', {cx:'156.5', cy:'273', r:'3.2', fill:'#060606'})]),
+      ...(sc.front || []),
+      el('path', {d:'M149 263 L145 272', stroke:'var(--unit-cable)', 'stroke-width':'9', 'stroke-linecap':'round'}),        // the plug's neck, down to the cable
+      el('circle', {cx:'151', cy:'256', r:'11.5', fill:'var(--unit-cable)'}),                                              // the Type 2 plug, pushed home, seen from behind
+      el('circle', {cx:'151', cy:'256', r:'11.5', fill:'none', stroke:'rgba(255,255,255,.14)', 'stroke-width':'1.2'}),
+      el('path', {d:'M144 251 A8 8 0 0 1 156 249', fill:'none', stroke:'rgba(255,255,255,.28)', 'stroke-width':'1.4', 'stroke-linecap':'round'})));
 }
-/* A Tesla Model 3 from the back corner: smooth rounded tail, the glass roof running down to the boot, a
-   slim wrap-around tail light, and the charge port built into the tail light, its red door swung open.
-   (On the real car the port's ring lights blue while waiting and green while charging, as here.) */
-function teslaPort(el, car){
-  const paint = car.paint || 'var(--black)';
-  const body = 'M124 322 C111 302 109 272 114 254 C117 245 124 240 134 238 C160 233 198 228 232 226 L232 322 Z';
-  const glass = 'M131 238 C150 226 188 208 232 200 L232 226 C198 228 162 232 134 238 Z';
-  const lamp = 'M115 252 C119 245 126 242 136 241 L196 236 C198 236 199 238 198 240 L137 247 C129 248 122 251 117 258 Z';
-  const door = 'M163 249 Q162.5 246.8 165.5 246.4 L177 245 Q180 244.7 180 247.6 L180 266 Q180 268.8 177 268.6 L165.5 267.6 Q162.6 267.3 163 264.6 Z';
-  const wheel = [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
-    return el('path', {d:'M' + (175 + c * 6).toFixed(1) + ' ' + (304 + sn * 6).toFixed(1) + ' Q' + (175 + Math.cos(a + .5) * 14).toFixed(1) + ' ' + (304 + Math.sin(a + .5) * 14).toFixed(1) +
-      ' ' + (175 + Math.cos(a + .25) * 19).toFixed(1) + ' ' + (304 + Math.sin(a + .25) * 19).toFixed(1), fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2.4', 'stroke-linecap':'round'}); });
-  return el('g', {},
-    el('circle', {cx:'158', cy:'264', r:'50', fill:paint, opacity:'.22', filter:'url(#u-car-halo)'}),                   // a very soft glow around the car
-    el('g', {'clip-path':'url(#u-car-window)'},
-      el('path', {d:glass, fill:'var(--car-glass)'}),                                                                     // glass roof, down to the boot
-      el('path', {d:'M136 236 C160 226 192 214 232 207', fill:'none', stroke:'rgba(255,255,255,.12)', 'stroke-width':'2'}),
-      el('path', {d:body, fill:paint}),                                                                                   // smooth body, no creases
-      el('path', {d:body, fill:'url(#u-car-shade)'}),
-      el('path', {d:lamp, fill:'var(--car-tail)', stroke:'rgba(0,0,0,.45)', 'stroke-width':'.8'}),                      // slim wrap-around tail light
-      el('path', {d:'M118 251 C122 246 128 244 137 243.5 L196 238.5', fill:'none', stroke:'rgba(255,190,180,.55)', 'stroke-width':'1'}),
-      el('path', {d:'M114 290 C116 300 120 310 125 322 L150 322 C140 314 130 302 124 288 Z', fill:'rgba(0,0,0,.28)'}),   // dark lower diffuser
-      el('path', {d:'M146 302 A30 30 0 0 1 204 302 Z', fill:'#0d0d0e'}),                                                  // wheel arch
-      el('circle', {cx:'175', cy:'304', r:'26', fill:'#1b1b1d'}),                                                         // tyre
-      el('circle', {cx:'175', cy:'304', r:'19', fill:'url(#u-rim)'}), ...wheel,                                           // aero wheel cover
-      el('circle', {cx:'175', cy:'304', r:'4', fill:'#2a2c30', stroke:'rgba(255,255,255,.25)', 'stroke-width':'1'}),
-      el('circle', {cx:'151', cy:'259', r:'12', fill:'#0b0b0c', stroke:'rgba(0,0,0,.5)', 'stroke-width':'1'}),           // the port, in the tail light
-      el('circle', {cx:'151', cy:'259', r:'12', fill:'none', class:'port-glow', filter:'url(#u-led-blur)'}),
-      el('circle', {cx:'151', cy:'259', r:'10.5', fill:'none', class:'port-ring'}),
-      el('path', {d:door, fill:'var(--car-tail)', stroke:'rgba(0,0,0,.4)', 'stroke-width':'1'}),                          // the port door: part of the light, swung open
-      el('rect', {x:'121', y:'250', width:'29', height:'18', rx:'7', fill:'var(--unit-cable)'}),                          // the plug, pushed in
-      el('rect', {x:'124', y:'253', width:'20', height:'4', rx:'2', fill:'rgba(255,255,255,.16)'}),
-      el('rect', {x:'144', y:'252', width:'3', height:'14', rx:'1.5', fill:'rgba(255,255,255,.1)'})));
+/* A lit shape in the charger's colour, with a soft glow behind it. */
+const portLight = (el, tag, at) => [el(tag, Object.assign({class:'port-light glow', filter:'url(#u-led-blur)'}, at)), el(tag, Object.assign({class:'port-light'}, at))];
+/* Each scene is drawn as the car's right side (rear to the left, front to the right) around a socket at 151,259;
+   side:'left' mirrors the car, not the plug. under: body; over: details drawn after the wheel. */
+const PORT_SCENES = {
+  model3: (el, paint) => {   // Tesla Model 3, left rear: a dark port plate in the tail light; the black door swings up
+    const body = 'M124 322 C111 302 109 272 114 254 C117 245 124 240 134 238 C160 233 198 228 232 226 L232 322 Z';
+    const lens = 'M112 254 C114 246 121 241 131 240 L136 240 L134 288 C124 282 116 270 112 254 Z';                    // tail light wrapping the corner
+    const plate = 'M139 242 L170 242 Q176 242 175 248 L171 284 Q170 289 165 289 L144 289 Q139 289 139 284 L136 247 Q136 242 139 242 Z';
+    return {side:'left', wheel:[184, 306], spokes:5, spokeW:3.2,
+      under:[
+        el('path', {d:'M131 238 C150 226 188 208 232 200 L232 226 C198 228 162 232 134 238 Z', fill:'var(--car-glass)'}),   // glass roof down to the boot
+        el('path', {d:body, fill:paint}), el('path', {d:body, fill:'url(#u-car-shade)'}),
+        el('path', {d:'M114 292 C116 302 120 312 125 322 L148 322 C140 314 131 304 125 290 Z', fill:'rgba(0,0,0,.3)'})],  // diffuser
+      over:[
+        el('path', {d:lens, fill:'#3a0b0d', stroke:'rgba(0,0,0,.5)', 'stroke-width':'.8'}),                              // smoked tail light
+        el('path', {d:'M114 252 C117 246 123 243 132 242.5', fill:'none', stroke:'var(--car-tail)', 'stroke-width':'2.4', 'stroke-linecap':'round'}),
+        el('path', {d:plate, fill:'#3b3c40', stroke:'#1a1a1c', 'stroke-width':'1.2'}),                                     // the port plate
+        el('path', {d:'M140 242 C140 226 150 216 168 214 C178 213 184 218 182 226 L178 228 C178 222 172 219 166 220 C154 222 146 230 146 242 Z', fill:'#141416', stroke:'rgba(255,255,255,.12)', 'stroke-width':'.8'})],   // the door, swung up
+      light: portLight(el, 'path', {d:'M146 243.6 h10 v2.1 h-3.95 v4.2 h-2.1 v-4.2 h-3.95 Z'})};   // the lit "T" above the socket
+  },
+  'enyaq-coupe': (el, paint) => {   // Škoda Enyaq Coupé, right rear wing
+    const body = 'M126 322 C113 300 112 268 118 250 C122 242 130 238 140 236 C168 230 200 226 232 225 L232 322 Z';
+    const door = 'M169 245 L179 240 L179 281 L169 279 Z';   // hinged at the front edge, swung out towards the front
+    return {wheel:[176, 304], spokes:10, spokeW:1.8,
+      under:[
+        el('path', {d:'M128 240 C150 226 190 210 232 204 L232 225 C196 227 160 232 136 240 Z', fill:'var(--car-glass)'}),   // coupé roofline
+        el('path', {d:body, fill:paint}), el('path', {d:body, fill:'url(#u-car-shade)'}),
+        el('path', {d:'M124 258 L232 248', stroke:'rgba(0,0,0,.28)', 'stroke-width':'1.1'}),                               // sharp shoulder crease
+        el('path', {d:'M124 259.6 L232 249.6', stroke:'rgba(255,255,255,.14)', 'stroke-width':'.8'})],
+      over:[
+        el('path', {d:'M115 251 C117 244 124 240 133 239 L152 237.5 L152 241.5 L134 242.6 C127 243.5 122 247 120 252 L121 262 L117 262 Z', fill:'var(--car-tail)', stroke:'rgba(0,0,0,.4)', 'stroke-width':'.6'}),   // C-shaped tail light
+        el('rect', {x:'137', y:'244', width:'31', height:'38', rx:'6', fill:'#0b0b0c'}),                                   // the port recess
+        el('path', {d:door, fill:'#121214', stroke:'rgba(255,255,255,.2)', 'stroke-width':'.8'})],                      // the flap, black inside
+      light: portLight(el, 'rect', {x:'161', y:'247', width:'3', height:'8', rx:'1.5'})};   // status LED beside the socket
+  },
+  mini: (el, paint) => {   // Mini Cooper E, right rear side panel: round recess, big round flap swung open
+    const body = 'M128 322 C122 300 120 272 122 254 C123 248 127 244 134 243 C165 239 200 236 232 235 L232 322 Z';
+    return {wheel:[178, 308], spokes:4, spokeW:4, arch:'#151515', dc:false,
+      under:[
+        el('path', {d:'M132 233 C152 225 192 218 232 216 L232 206 C196 206 160 213 130 224 Z', fill:'var(--car-roof)'}),       // contrast roof
+        el('path', {d:'M134 243 C152 236 192 230 232 228 L232 216 C192 218 152 225 132 233 Z', fill:'var(--car-glass)'}),       // side glass
+        el('path', {d:body, fill:paint}), el('path', {d:body, fill:'url(#u-car-shade)'}),
+        el('circle', {cx:'178', cy:'306', r:'36', fill:'#1c1c1e'})],                                                         // black wheel-arch trim
+      over:[
+        el('path', {d:'M121 251 L136 246.5 L133 263 L122 263 Z', fill:'var(--car-tail)', stroke:'rgba(0,0,0,.4)', 'stroke-width':'.6'}),   // tail light
+        el('circle', {cx:'151', cy:'258', r:'17', fill:'#0b0b0c', stroke:'rgba(255,255,255,.15)', 'stroke-width':'1'}),     // the round recess
+        el('rect', {x:'145', y:'246', width:'5', height:'1.6', rx:'.8', fill:'#e8d200'}),                                    // the small yellow mark
+        el('ellipse', {cx:'181', cy:'262', rx:'8', ry:'18', fill:paint, stroke:'rgba(0,0,0,.4)', 'stroke-width':'1'}),       // the round flap, swung open
+        el('ellipse', {cx:'181', cy:'262', rx:'8', ry:'18', fill:'url(#u-car-shade)'}),
+        el('ellipse', {cx:'181.5', cy:'262', rx:'4.5', ry:'10', fill:'none', stroke:'rgba(0,0,0,.18)', 'stroke-width':'.8'})],
+      front:[el('path', {d:'M160 259 Q168 258 168 266 L166 276 Q163 279 160 276 Z', fill:'#141416'})],                        // the DC part's rubber cap, hanging
+      light: portLight(el, 'circle', {cx:'151', cy:'256', r:'14', fill:'none', 'stroke-width':'2'})};   // lit ring round the socket
+  },
+  cayenne: (el, paint) => {   // Porsche Cayenne Electric, rear wing: the flap slides down into the body
+    const body = 'M124 322 C112 300 110 268 116 250 C120 242 128 238 138 237 C166 234 200 231 232 231 L232 322 Z';
+    return {wheel:[178, 304], spokes:10, spokeW:2,
+      under:[
+        el('path', {d:'M138 238 C156 228 192 220 232 218 L232 231 C196 232 162 235 142 241 Z', fill:'var(--car-glass)'}),
+        el('path', {d:body, fill:paint}), el('path', {d:body, fill:'url(#u-car-shade)'}),
+        el('path', {d:'M128 276 C150 266 196 264 232 270', fill:'none', stroke:'rgba(255,255,255,.12)', 'stroke-width':'1.4'})],   // the wide rear haunch
+      over:[
+        el('path', {d:'M114 248 C117 244 123 242 131 242 L153 241 L153 244.6 L132 245.6 C125 246 120 248.5 117 253 Z', fill:'var(--car-tail)'}),   // full-width light bar
+        ...porschePort(el, paint)],
+      light: portLight(el, 'rect', {x:'145', y:'243.4', width:'12', height:'2.2', rx:'1.1'})};   // the light at the top of the port
+  },
+  taycan: (el, paint) => {   // Porsche Taycan, front wing behind the wheel: the door slides down
+    const body = 'M96 322 L96 240 C130 237 160 232 184 226 C200 228 220 238 238 252 L238 322 Z';
+    return {wheel:[188, 306], spokes:5, spokeW:3.4,
+      under:[
+        el('path', {d:'M96 214 L148 214 L128 238 L96 240 Z', fill:'var(--car-glass)'}),                                    // base of the windscreen
+        el('path', {d:body, fill:paint}), el('path', {d:body, fill:'url(#u-car-shade)'}),
+        el('path', {d:'M120 240 C150 236 170 231 184 227 C196 229 212 236 226 246', fill:'none', stroke:'rgba(255,255,255,.2)', 'stroke-width':'1.2'})],   // the raised front wing
+      over:[
+        el('ellipse', {cx:'214', cy:'248', rx:'11', ry:'7', fill:'#121314'}),                                               // four-point headlight
+        ...[[-3.6,-2],[3.6,-2],[-3.6,2],[3.6,2]].map(([dx, dy]) => el('circle', {cx: 214 + dx, cy: 248 + dy, r:'1.3', fill:'var(--car-light)'})),
+        ...porschePort(el, paint)],
+      light: portLight(el, 'rect', {x:'145', y:'243.4', width:'12', height:'2.2', rx:'1.1'})};   // the light at the top of the port
+  }
+};
+/* Porsche's port: a rounded opening, the flap slid down to a dark lip, a round button beside the socket. */
+function porschePort(el, paint){
+  return [
+    el('path', {d:'M141 240 L163 240 Q172 240 172 250 L172 280 Q172 288 163 288 L141 288 Q134 288 134 280 L134 250 Q134 240 141 240 Z', fill:'#0e0e10', stroke:'rgba(255,255,255,.18)', 'stroke-width':'1'}),
+    el('path', {d:'M136 284 L170 284 L168 290 L138 290 Z', fill:'#1c1c1e'}),                                              // the flap, slid down
+    el('circle', {cx:'166', cy:'257', r:'3.8', fill:'#1d1e21', stroke:'rgba(255,255,255,.3)', 'stroke-width':'.8'}),       // the release button
+    el('path', {d:'M166.6 254.6 L164.9 257.4 L166.4 257.4 L165.4 259.6', fill:'none', stroke:'rgba(255,255,255,.6)', 'stroke-width':'.7'})];
 }
+PORT_SCENES.enyaq = PORT_SCENES['enyaq-coupe'];
+PORT_SCENES.generic = PORT_SCENES['enyaq-coupe'];
 /* People (not the owner) may hold one booking for a later night at a time; tonight's booking does not count. */
 function advanceBooking(who){ const t = currentNight(); return sessions.filter(o => o.who === who && o.date > t).sort((a,b) => a.date < b.date ? -1 : 1)[0] || null; }
 /* One charger on one night: its picture, then who has it, or a button to book it. */
