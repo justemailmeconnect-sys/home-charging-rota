@@ -1979,25 +1979,26 @@ async function connectFirebase(){
   }
   /* The owner list lives in config/owner {uids: [...]}. It is watched live, so adding a phone in the console
      takes effect without reopening; a text field or stray spaces are tolerated, and the menu says what it found. */
-  let ownerState = {found: false, list: [], hasField: false, error: ''};
+  let ownerState = {found: false, list: [], hasField: false, fields: [], isArray: false, error: ''};
   const parseOwners = d => {
     const v = d && (d.uids !== undefined ? d.uids : d.uid !== undefined ? d.uid : undefined);
     const raw = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,]+/) : [];
-    return {hasField: v !== undefined, list: raw.map(x => String(x).trim()).filter(Boolean)};
+    const fields = d ? Object.keys(d).map(k => '"' + k + '" (' + (Array.isArray(d[k]) ? 'array' : typeof d[k]) + ')') : [];
+    return {hasField: v !== undefined, list: raw.map(x => String(x).trim()).filter(Boolean), fields, isArray: Array.isArray(v)};
   };
   const showRole = () => {
     const mine = ownerState.list.includes(uid);
     $('device-role').textContent = ownerState.error ? 'Could not check the owner list: ' + ownerState.error :
-      mine ? 'This phone is the owner.' :
+      mine ? 'This phone is the owner.' + (ownerState.isArray ? '' : ' Change "uids" to type array in the console so the database also treats you as owner.') :
       !ownerState.found ? 'No owner set yet: there is no document "owner" in the "config" collection.' :
-      !ownerState.hasField ? 'config/owner has no field called "uids".' :
+      !ownerState.hasField ? 'config/owner has no field called "uids" (all lowercase, no spaces). It has: ' + (ownerState.fields.join(', ') || 'no fields') + '.' :
       'This phone is not in the owner list. config/owner has ' + ownerState.list.length + ' ID' + (ownerState.list.length === 1 ? '' : 's') + ', none matching this one.';
   };
-  try { const o = await fs.doc('config/owner').get(); const r = parseOwners(o.exists ? o.data() : null); ownerState = {found: o.exists, list: r.list, hasField: r.hasField, error: ''}; }
+  try { const o = await fs.doc('config/owner').get(); const r = parseOwners(o.exists ? o.data() : null); ownerState = {found: o.exists, list: r.list, hasField: r.hasField, fields: r.fields, isArray: r.isArray, error: ''}; }
   catch (e) { ownerState.error = (e && e.code) || 'unknown'; }
   fs.doc('config/owner').onSnapshot(o => {
     const r = parseOwners(o.exists ? o.data() : null), was = amOwner;
-    ownerState = {found: o.exists, list: r.list, hasField: r.hasField, error: ''};
+    ownerState = {found: o.exists, list: r.list, hasField: r.hasField, fields: r.fields, isArray: r.isArray, error: ''};
     amOwner = ownerState.list.includes(uid); showRole();
     if (was !== amOwner && db) render();
   }, e => { ownerState.error = (e && e.code) || 'unknown'; showRole(); });
