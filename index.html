@@ -1111,13 +1111,14 @@ function h(tag, attrs){
   return el;
 }
 const $ = id => document.getElementById(id);
-/* Each person's car maker, from their car's model, for the badge next to their name. */
+/* Each person's car maker, from their car's model, for the badge next to their name. Teslas are drawn in the car's paint. */
 const BRAND = {model3:'tesla', enyaq:'skoda', 'enyaq-coupe':'skoda', mini:'mini', cayenne:'porsche', taycan:'porsche'};
 function badge(p){
   const b = BRAND[p && p.model]; if (!b) return null;
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), use = document.createElementNS(NS, 'use');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#b-' + b); svg.append(use);
-  return h('span', {class:'badge ' + b}, svg);
+  /* Tesla badges take the car's own paint (Asif blue, Zainab red, Raza black); other makers keep their brand colour. */
+  return h('span', {class:'badge ' + b, style: b === 'tesla' && p.paint ? 'color:' + p.paint : null}, svg);
 }
 
 /* ---------- render ---------- */
