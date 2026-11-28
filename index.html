@@ -39,10 +39,12 @@
   --fill-high:#34c759; --fill-mid:#ff9500; --fill-low:#ff3b30;
   --fill-high-ink:var(--ink); --fill-mid-ink:var(--ink); --fill-low-ink:var(--ink);
   /* the wall charger drawing: charcoal body, oak front panel, black cable */
-  --unit-body:#2e2a27; --unit-body-hi:#4b4541; --unit-face:#cfa173; --unit-face-dk:#a9794d; --unit-grain:rgba(92,56,24,.3);
+  /* the two chargers' finishes: walnut front on a stone body, and carbon front on a black body */
+  --stone:#cfcac3; --stone-hi:#f1eee9; --stone-lo:#a9a39b; --walnut-hi:#8a5a3a; --walnut-lo:#5a3722;
+  --black:#1d1e21; --black-hi:#3c3e43; --black-lo:#0e0f10; --carbon-hi:#2a2c31; --carbon-lo:#141518; --carbon-a:#1b1c1f; --carbon-b:#2c2e33; --carbon-c:#3a3d43;
   --car-glass:rgba(24,28,38,.82); --car-light:#fff8e8; --car-tail:#d23a2c; --car-roof:#f6f2ea;
   --postit:#fff1a8; --postit-alert:#ffd9c7; --pin:#d4302b; --pin-hi:#ff8f85; --pin-lo:#8c1a16;
-  --unit-cable:#1e1c1a; --unit-cable-hi:#4a4643; --unit-led-idle:#f6f1e8; --unit-wall:rgba(60,40,20,.28);
+  --unit-cable:#121212; --unit-cable-hi:#4a4a4a; --unit-led-idle:#f6f1e8; --unit-wall:rgba(40,25,10,.32);
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   color-scheme:light;
@@ -172,10 +174,10 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .unit svg{width:104px;height:auto;display:block;overflow:visible}
 .unit-art .led{fill:var(--led)}
 .unit-art .glow{fill:var(--led);opacity:.55}
-.unit-art .flow{display:none;fill:none;stroke:var(--emerald);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:5 13;opacity:.9}
+.unit-art .flow{display:none;fill:none;stroke:var(--emerald);stroke-width:5;stroke-linecap:round;stroke-dasharray:10 26;opacity:.9}
 .unit-art.live .flow{display:inline}
 @keyframes led-pulse{0%,100%{opacity:.35}50%{opacity:.95}}
-@keyframes flow-down{to{stroke-dashoffset:-36}}
+@keyframes flow-down{to{stroke-dashoffset:-72}}
 @media (prefers-reduced-motion:no-preference){
   .unit-art.live .glow{animation:led-pulse 1.8s ease-in-out infinite}
   .unit-art.live .flow{animation:flow-down 1.1s linear infinite}
@@ -334,21 +336,28 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 <div class="sky evening" aria-hidden="true"></div><div class="sky night" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="u-body" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="var(--unit-body-hi)"/><stop offset=".45" stop-color="var(--unit-body)"/><stop offset="1" stop-color="var(--unit-body)"/>
-    </linearGradient>
-    <linearGradient id="u-face" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="var(--unit-face)"/><stop offset="1" stop-color="var(--unit-face-dk)"/>
-    </linearGradient>
-    <linearGradient id="u-sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="u-cable" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="var(--unit-cable)"/><stop offset=".5" stop-color="var(--unit-cable-hi)"/><stop offset="1" stop-color="var(--unit-cable)"/>
-    </linearGradient>
-    <clipPath id="u-face-clip"><rect x="24.5" y="10.5" width="51" height="79" rx="13"/></clipPath>
-    <filter id="u-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
-    <filter id="u-led-blur" x="-100%" y="-300%" width="300%" height="700%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <!-- Shared by every charger drawing (viewBox 0 0 200 310). Walnut on stone and carbon on black. -->
+    <linearGradient id="u-stone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--stone-hi)"/><stop offset=".55" style="stop-color:var(--stone)"/><stop offset="1" style="stop-color:var(--stone-lo)"/></linearGradient>
+    <linearGradient id="u-black" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--black-hi)"/><stop offset=".55" style="stop-color:var(--black)"/><stop offset="1" style="stop-color:var(--black-lo)"/></linearGradient>
+    <linearGradient id="u-stone-side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--stone-lo)"/><stop offset="1" style="stop-color:var(--stone-lo);stop-opacity:.7"/></linearGradient>
+    <linearGradient id="u-black-side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--black-lo)"/><stop offset="1" style="stop-color:var(--black-lo);stop-opacity:.7"/></linearGradient>
+    <linearGradient id="u-walnut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--walnut-hi)"/><stop offset="1" style="stop-color:var(--walnut-lo)"/></linearGradient>
+    <linearGradient id="u-carbon-tone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--carbon-hi)"/><stop offset="1" style="stop-color:var(--carbon-lo)"/></linearGradient>
+    <pattern id="u-carbon" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" style="fill:var(--carbon-a)"/><rect width="4" height="4" style="fill:var(--carbon-b)"/><rect x="4" y="4" width="4" height="4" style="fill:var(--carbon-b)"/>
+      <rect width="4" height="1" style="fill:var(--carbon-c)" opacity=".6"/><rect x="4" y="4" width="4" height="1" style="fill:var(--carbon-c)" opacity=".6"/>
+    </pattern>
+    <filter id="u-grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.22 0.009" numOctaves="3" seed="9" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .18 0 0 0 0 .1 0 0 0 0 .05 0 0 0 1.6 -0.45"/>
+    </filter>
+    <linearGradient id="u-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+    <linearGradient id="u-gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="u-vig" cx=".35" cy=".25" r=".9"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>
+    <linearGradient id="u-cable" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--unit-cable)"/><stop offset=".45" style="stop-color:var(--unit-cable-hi)"/><stop offset="1" style="stop-color:var(--unit-cable)"/></linearGradient>
+    <clipPath id="u-face-clip"><rect x="52" y="34" width="96" height="152" rx="22"/></clipPath>
+    <filter id="u-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="u-led-blur" x="-200%" y="-600%" width="500%" height="1300%"><feGaussianBlur stdDeviation="3.5"/></filter>
   </defs>
 </svg>
 <main>
@@ -651,8 +660,9 @@ const PEOPLE = [
   {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11, kwh:97, model:'taycan', paint:BLACK}
 ];
 const CHARGERS = [
-  {id:'andersen-1', name:'Andersen 1', kw:22},
-  {id:'andersen-2', name:'Andersen 2', kw:22}
+  /* finish: how the charger is drawn. walnut = walnut front on a stone body; carbon = carbon front on a black body. */
+  {id:'andersen-1', name:'Andersen 1', kw:22, finish:'walnut'},
+  {id:'andersen-2', name:'Andersen 2', kw:22, finish:'carbon'}
 ];
 const POWERWALL_KWH = 26.6;
 const CHEAP = ['23:30','05:30'];
@@ -991,35 +1001,37 @@ function renderCars(){
    tethered cable tucked underneath down to its plug. state is 'free', 'booked' or 'live' (charging now):
    the light is soft white when free, the booker's colour when booked, and pulses green with charge
    flowing down the cable while charging. */
-function unitArt(state, color){
+function unitArt(state, color, finish){
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
   const led = state === 'live' ? 'var(--emerald)' : state === 'booked' ? (color || 'var(--ink)') : 'var(--unit-led-idle)';
-  const svg = el('svg', {viewBox:'0 0 100 156', class:'unit-art ' + state, style:'--led:' + led, 'aria-hidden':'true'});
-  const cable = 'M50 100 C50 114 66 112 66 124 C66 133 54 130 47 126';
-  /* fine vertical oak grain, with one gentle arch where the grain gathers */
-  const grain = el('g', {'clip-path':'url(#u-face-clip)', stroke:'var(--unit-grain)', 'stroke-width':'.55', fill:'none'});
-  ['M27.5 10 C28.5 35 26.5 62 28 90', 'M31 10 C32 35 30 60 31.5 90', 'M35 10 C36.5 38 34 62 35.5 90', 'M39.5 10 C41 30 38.5 58 40 90',
-   'M43.5 10 C44.5 40 42.5 66 44 90', 'M56.5 10 C55.5 36 58 62 56.5 90', 'M61 10 C60 32 62.5 60 61 90', 'M65.5 10 C64.5 38 67 64 65.5 90',
-   'M69.5 10 C69 40 70.5 62 69.5 90', 'M73 10 C72 36 74 62 73 90',
-   'M47 90 C47 60 49 44 50 38 C51 44 53 60 53 90', 'M45 90 C45 62 47.5 40 50 32 C52.5 40 55 62 55 90'].forEach(d => grain.append(el('path', {d})));
+  const carbon = finish === 'carbon', body = carbon ? 'black' : 'stone';
+  const svg = el('svg', {viewBox:'0 0 200 310', class:'unit-art ' + state, style:'--led:' + led, 'aria-hidden':'true'});
+  const cable = 'M100 210 C100 236 132 232 132 254 C132 270 110 266 96 260';
   svg.append(
-    el('rect', {x:'22', y:'12', width:'60', height:'90', rx:'17', fill:'var(--unit-wall)', filter:'url(#u-soft)'}),   // shadow on the wall
-    el('rect', {x:'20', y:'6', width:'60', height:'90', rx:'17', fill:'url(#u-body)'}),                               // body
-    el('rect', {x:'20.5', y:'6.5', width:'59', height:'89', rx:'16.5', fill:'none', stroke:'rgba(255,255,255,.14)'}),
-    el('rect', {x:'24.5', y:'10.5', width:'51', height:'79', rx:'13', fill:'url(#u-face)'}),                            // oak front panel
-    grain,
-    el('rect', {x:'24.5', y:'10.5', width:'51', height:'79', rx:'13', fill:'url(#u-sheen)'}),
-    el('rect', {x:'39', y:'91.1', width:'22', height:'3', rx:'1.5', class:'glow', filter:'url(#u-led-blur)'}),     // status light
-    el('rect', {x:'40', y:'91.5', width:'20', height:'2.2', rx:'1.1', class:'led'}),
-    el('rect', {x:'44', y:'95', width:'12', height:'6', rx:'2.5', fill:'var(--unit-cable)'}),                       // cable gland
-    el('path', {d:cable, fill:'none', stroke:'url(#u-cable)', 'stroke-width':'5', 'stroke-linecap':'round'}),        // cable
+    el('rect', {x:'50', y:'36', width:'114', height:'180', rx:'30', fill:'var(--unit-wall)', filter:'url(#u-soft)'}),       // shadow on the wall
+    el('rect', {x:'47', y:'25', width:'112', height:'180', rx:'30', fill:'url(#u-' + body + '-side)'}),                   // the unit's depth
+    el('rect', {x:'40', y:'20', width:'120', height:'180', rx:'30', fill:'url(#u-' + body + ')'}),                        // body
+    el('rect', {x:'40.7', y:'20.7', width:'118.6', height:'178.6', rx:'29.3', fill:'none', stroke:'url(#u-edge)', 'stroke-width':'1.4'}),
+    el('g', {'clip-path':'url(#u-face-clip)'},                                                                              // front panel
+      el('rect', {x:'52', y:'34', width:'96', height:'152', fill: carbon ? 'url(#u-carbon-tone)' : 'url(#u-walnut)'}),
+      carbon ? el('rect', {x:'52', y:'34', width:'96', height:'152', fill:'url(#u-carbon)'})
+             : el('rect', {x:'52', y:'34', width:'96', height:'152', filter:'url(#u-grain)', opacity:'.9'}),
+      el('rect', {x:'52', y:'34', width:'96', height:'152', fill:'url(#u-vig)'}),
+      el('rect', {x:'52', y:'34', width:'96', height:'152', fill:'url(#u-gloss)'})),
+    el('rect', {x:'52', y:'34', width:'96', height:'152', rx:'22', fill:'none', stroke:'rgba(0,0,0,.35)', 'stroke-width':'1'}),
+    el('rect', {x:'88', y:'168', width:'24', height:'2', rx:'1', fill:'rgba(255,255,255,.35)'}),
+    el('rect', {x:'78', y:'190', width:'44', height:'6', rx:'3', class:'glow', filter:'url(#u-led-blur)'}),                 // status light
+    el('rect', {x:'80', y:'191', width:'40', height:'4', rx:'2', class:'led'}),
+    el('rect', {x:'88', y:'202', width:'24', height:'10', rx:'4', fill:'var(--unit-cable)'}),                              // cable gland
+    el('path', {d:cable, fill:'none', stroke:'url(#u-cable)', 'stroke-width':'10', 'stroke-linecap':'round'}),          // cable
+    el('path', {d:'M101 212 C101 236 129 233 129 254', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'}),
     el('path', {d:cable, class:'flow'}),
-    el('g', {transform:'rotate(12 44 136)'},                                                                          // plug, hanging
-      el('rect', {x:'38', y:'122', width:'13', height:'20', rx:'6', fill:'var(--unit-cable)'}),
-      el('rect', {x:'39.5', y:'124', width:'3.5', height:'16', rx:'1.75', fill:'rgba(255,255,255,.14)'}),
-      el('rect', {x:'35.5', y:'139', width:'18', height:'13', rx:'6.5', fill:'var(--unit-cable)'}),
-      el('ellipse', {cx:'44.5', cy:'149.5', rx:'6', ry:'1.6', fill:'rgba(255,255,255,.18)'})));
+    el('g', {transform:'rotate(14 86 278)'},                                                                                // plug, hanging
+      el('rect', {x:'74', y:'250', width:'26', height:'38', rx:'11', fill:'var(--unit-cable)'}),
+      el('rect', {x:'77', y:'254', width:'6', height:'30', rx:'3', fill:'rgba(255,255,255,.14)'}),
+      el('rect', {x:'69', y:'282', width:'36', height:'22', rx:'11', fill:'var(--unit-cable)'}),
+      el('ellipse', {cx:'87', cy:'300', rx:'12', ry:'3', fill:'rgba(255,255,255,.16)'})));
   return svg;
 }
 /* One charger on one night: its picture, then who has it, or a button to book it. */
@@ -1032,7 +1044,7 @@ function unitTile(ds, ch){
   const free = !list.length, bookable = free && canWrite && myId && dv && inReach;
   const mineToRelease = !free && !amOwner && canRelease(list[0]);
   const tap = bookable || (!free && canWrite && amOwner) || mineToRelease;
-  const lines = [unitArt(live ? 'live' : free ? 'free' : 'booked', free ? null : person(list[0].who).color), h('span', {class:'uname', text:ch.name}),
+  const lines = [unitArt(live ? 'live' : free ? 'free' : 'booked', free ? null : person(list[0].who).color, ch.finish), h('span', {class:'uname', text:ch.name}),
     h('span', {class:'muted small', text: ch.kw + ' kW' + (dv ? ' \u00b7 ' + dv.name : '')})];
   if (free) lines.push(bookable ? h('span', {class:'cta', text: isTonight ? 'Book tonight' : 'Book'}) : h('span', {class:'muted small', text: inReach ? 'Free' : 'Opens ' + MAX_AHEAD_DAYS + ' nights ahead'}));
   list.forEach(s => {
