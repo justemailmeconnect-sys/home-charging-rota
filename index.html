@@ -180,17 +180,26 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
 /* notes: short messages for the whole household */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.note-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
-.note-form textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:44px;padding:10px 12px;border-radius:14px;
-  border:1px solid var(--line);background:#fff}
-.notes{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.note{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:var(--tile);border:1px solid var(--stroke)}
-.note-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
-.note-head b{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.notes-sec{padding:10px 14px}
+.notes-sec .sec-head{margin-bottom:6px}
+.notes-sec h2{font-size:15px}
+.note-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:6px}
+.note-form .btn{min-height:38px;padding:6px 14px}
+.note-form textarea{font:inherit;color:inherit;width:100%;resize:none;min-height:38px;max-height:120px;padding:8px 12px;border-radius:12px;
+  border:1px solid var(--line);background:#fff;line-height:1.35}
+.notes{display:flex;flex-direction:column;gap:4px}
+.note{display:flex;align-items:baseline;gap:6px;padding:5px 4px 5px 10px;border-radius:12px;background:var(--tile);border:1px solid var(--stroke);font-size:13px;line-height:1.35}
+.note > b{display:inline-flex;align-items:center;gap:5px;font-size:13px;flex:none}
+.note > b i{width:9px;height:9px;border-radius:50%;background:var(--who);flex:none}
+.note .note-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.note .note-meta{font-size:11px;color:var(--muted);flex:none;white-space:nowrap}
+.note-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px}
+.note-head b{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.notes .more{border:0;background:transparent;font-weight:700;font-size:12.5px;color:var(--muted);padding:4px 2px;text-align:left;min-height:32px}
 .note-head b i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .note-head .spacer{flex:1}
 .note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.note .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:13px;padding:10px 10px;margin:-8px -6px;border-radius:10px;min-height:40px}
+.note .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:16px;line-height:1;width:32px;height:28px;margin:-6px 0;border-radius:8px;flex:none;align-self:center}
 /* car at home or out, on the opening update */
 .where{border:0;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .where legend{font-weight:600;margin-bottom:6px;padding:0;float:left;width:100%}
@@ -218,10 +227,14 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .name-opt[aria-checked="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
 .name-opt:disabled{opacity:.45;cursor:default}
 /* evening prompt: from 22:00, someone low and a charger still free tonight */
-.nudge{padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(255,236,214,.78)}
-.nudge h2{font-size:16px}
-.nudge p{margin:0;font-size:13.5px;font-weight:500}
-.nudge .btns{display:flex;flex-wrap:wrap;gap:8px}
+.alerts{display:flex;flex-direction:column;border-radius:16px;background:rgba(255,236,214,.8);border:1px solid var(--stroke)}
+.alerts:not(:has(.nudge:not([hidden]))){display:none}
+.nudge{padding:7px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.nudge:not([hidden]) ~ .nudge:not([hidden]){border-top:1px solid var(--line)}
+.nudge h2{font-size:13.5px;line-height:1.25;grid-column:1}
+.nudge p{margin:0;font-size:12px;font-weight:500;line-height:1.3;grid-column:1;color:var(--muted)}
+.nudge .btns{grid-column:2;grid-row:1 / span 2;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:150px}
+.nudge .btn{min-height:30px;padding:4px 10px;font-size:12px}
 /* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
 .ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .ahead h3{font-size:15px}
@@ -334,26 +347,28 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
     <div class="banner" id="banner" hidden></div>
     <div class="banner" id="note" role="status" style="border-color:var(--accent)" hidden></div>
-    <div class="glass nudge" id="nudge" role="status" hidden></div>
-    <div class="glass nudge" id="parkme" role="status" hidden></div>
-    <div class="glass nudge" id="moved" role="status" hidden></div>
-    <div class="glass nudge" id="socby" role="status" hidden></div>
-    <div class="glass nudge" id="blockedme" role="status" hidden></div>
-    <div class="glass nudge" id="whereis" role="status" hidden></div>
+    <div class="alerts" id="alerts">
+      <div class="nudge" id="nudge" role="status" hidden></div>
+      <div class="nudge" id="parkme" role="status" hidden></div>
+      <div class="nudge" id="moved" role="status" hidden></div>
+      <div class="nudge" id="socby" role="status" hidden></div>
+      <div class="nudge" id="blockedme" role="status" hidden></div>
+      <div class="nudge" id="whereis" role="status" hidden></div>
+    </div>
   </header>
 
-  <section class="glass" id="sec-notes" aria-labelledby="h-notes">
+  <section class="glass notes-sec" id="sec-notes" aria-labelledby="h-notes">
     <div class="sec-head">
       <h2 id="h-notes">Notes</h2>
-      <span class="muted small">Everyone sees these for 16 hours</span>
+      <span class="muted small">Gone after 16 hours</span>
     </div>
+    <div class="notes" id="notes"></div>
     <form class="note-form" id="note-form">
       <label class="sr" for="note-text">Write a note for everyone</label>
-      <textarea id="note-text" maxlength="280" rows="2" placeholder="Leave a note for everyone, e.g. I need the car by 7am"></textarea>
+      <textarea id="note-text" maxlength="280" rows="1" placeholder="Leave a note for everyone"></textarea>
       <button class="btn primary" type="submit" id="note-post">Post</button>
     </form>
     <p class="err" id="note-err" role="alert"></p>
-    <div class="notes" id="notes"></div>
   </section>
 
   <section class="glass" id="sec-tonight" aria-labelledby="h-tonight">
@@ -745,7 +760,8 @@ let members = {};      // viewer id -> person id, from members/{viewer id}: who 
 let me = null;         // the person this viewer picked, or null before they pick
 let membersLoaded = false, welcomed = false, mePick = null;
 let noteDocs = {};     // viewer id -> {noteId: {text, person, at}} from notes/{viewer id}; only they and the owner write it
-const NOTE_KEEP = 20, NOTE_HOURS = 16, NOTE_SHOW = 10;   // a note disappears 16 hours after it is written
+const NOTE_KEEP = 20, NOTE_HOURS = 16, NOTE_SHOW = 10;
+let notesOpen = false;   // the notes list shows the two newest until expanded   // a note disappears 16 hours after it is written
 let socFor = null;
 let socRequired = false;   // the on-open charge update cannot be dismissed
 
@@ -847,7 +863,7 @@ function renderSummary(){
   box.append(h('span', {class:'pill', text: used + ' of ' + CHARGERS.length + ' chargers booked tonight'}));
   if (live.length) box.append(h('span', {class:'pill good', text: 'Charging now: ' + live.map(s => person(s.who).name).join(', ')}));
   const low = PEOPLE.filter(p => cars[p.id] && typeof cars[p.id].soc === 'number' && cars[p.id].soc < LOW && !tonightFor(p.id).length);
-  if (low.length) box.append(h('span', {class:'pill warn', text: 'Low with no slot tonight: ' + low.map(p => p.name).join(', ')}));
+  if (low.length && $('nudge').hidden) box.append(h('span', {class:'pill warn', text: 'Low with no slot tonight: ' + low.map(p => p.name).join(', ')}));
 }
 /* The coloured fill inside a battery tile; nothing when the level is unknown.
    Over 70% green, 30% to 70% yellow, under 30% red. */
@@ -1150,11 +1166,10 @@ function renderMoved(){
     (n.slot === 0 ? ' (nearest the road)' : n.slot === d.spaces - 1 ? ' (nearest the house)' : '');
   box.hidden = false;
   box.append(h('h2', {text: moverName(n) + ' moved your car'}),
-    h('p', {text:'Your car is now ' + where + (n.movedAt ? ', ' + ago(n.movedAt) : '') + '. Review your new position' +
-      (n.removed ? ' and park again if it is still here.' : ' and leaving time.')}),
+    h('p', {text:'Now ' + where + (n.movedAt ? ', ' + ago(n.movedAt) : '') + '.'}),
     h('div', {class:'btns'},
       h('button', {class:'btn', type:'button', text:'Show me', onclick: () => $('sec-drive').scrollIntoView({block:'start'})}),
-      h('button', {class:'btn primary', type:'button', text:'Looks good', onclick: async ev => {
+      h('button', {class:'btn primary', type:'button', text:'OK', onclick: async ev => {
         ev.currentTarget.disabled = true;
         try {
           if (n.removed) await db.doc('parking/' + me).delete();
@@ -1172,9 +1187,9 @@ function renderParkMe(){
   const r = parking[me];
   if (!d || (r && r.drive === d.id && chargeable(d, r.slot))) return;
   box.hidden = false;
-  box.append(h('h2', {text:'Move your car to the charger'}),
-    h('p', {text:'You have ' + charger(s.charger).name + ' tonight, but the map does not show your car in a charging space on ' + d.name + '.'}),
-    h('div', {class:'btns'}, h('button', {class:'btn primary', type:'button', text:'I\'m in the charging space',
+  box.append(h('h2', {text:'Move to the charger'}),
+    h('p', {text:'You have ' + charger(s.charger).name + ' tonight; you are not in its space on ' + d.name + '.'}),
+    h('div', {class:'btns'}, h('button', {class:'btn primary', type:'button', text:'I\'m there',
       onclick: async ev => { ev.currentTarget.disabled = true; try { note(await autoPark(me, d.id) || 'Done.'); } catch (e) { note(saveError(e)); } }})));
 }
 /* Someone else changed your battery level since you last looked: say who, and from what to what. */
@@ -1184,12 +1199,11 @@ function renderSocBy(){
   if (!c || !canWrite || !c.by || c.by === me || c.seen || !person(c.by)) return;
   const who = person(c.by).name;
   box.hidden = false;
-  box.append(h('h2', {text: who + ' changed your battery level'}),
-    h('p', {text: who + ' set it to ' + Math.round(c.soc) + '%' + (typeof c.prev === 'number' ? ' (it was ' + c.prev + '%)' : '') +
-      (c.updatedAt ? ', ' + ago(c.updatedAt) : '') + '. If that is wrong, correct it.'}),
+  box.append(h('h2', {text: who + ' changed your battery'}),
+    h('p', {text:'Set to ' + Math.round(c.soc) + '%' + (typeof c.prev === 'number' ? ' (was ' + c.prev + '%)' : '') + (c.updatedAt ? ', ' + ago(c.updatedAt) : '') + '.'}),
     h('div', {class:'btns'},
-      h('button', {class:'btn', type:'button', text:'Correct it', onclick: () => openSoc(me)}),
-      h('button', {class:'btn primary', type:'button', text:'That is right', onclick: async ev => {
+      h('button', {class:'btn', type:'button', text:'Fix', onclick: () => openSoc(me)}),
+      h('button', {class:'btn primary', type:'button', text:'OK', onclick: async ev => {
         ev.currentTarget.disabled = true;
         try { await db.doc('cars/' + me).update({seen: true}); } catch (e) { note(saveError(e)); ev.currentTarget.disabled = false; }
       }})));
@@ -1215,10 +1229,9 @@ function renderBlockedMe(){
   const names = list.map(b => b.p.name);
   box.hidden = false;
   box.append(h('h2', {text:'You are blocked in'}),
-    h('p', {text:'You leave at ' + r.leave + ' from ' + (d ? d.name : 'the driveway') + ', but ' + list.map(why).join(' and ') +
-      ', between you and the road. Sort out a swap with ' + (names.length > 1 ? 'them' : names[0]) + ' before then.'}),
+    h('p', {text: list.map(why).join('; ') + '. You leave at ' + r.leave + '.'}),
     h('div', {class:'btns'},
-      h('button', {class:'btn primary', type:'button', text:'Leave a note for ' + names.join(' and '), onclick: () => {
+      h('button', {class:'btn primary', type:'button', text:'Note ' + (names.length > 1 ? 'them' : names[0]), onclick: () => {
         $('note-text').value = names.join(' and ') + ', I am behind you on ' + (d ? d.name : 'the driveway') + ' and need to leave at ' + r.leave + '. Can we swap?';
         $('sec-notes').scrollIntoView({block:'start'}); $('note-text').focus();
       }}),
@@ -1233,10 +1246,10 @@ function renderWhereIs(){
   const hide = () => { try { localStorage.setItem('rota-whereis', key); } catch (e) {} box.hidden = true; };
   box.hidden = false;
   box.append(h('h2', {text:'Where is your car?'}),
-    h('p', {text:'The driveway clears every day at ' + DRIVE_RESET + '. If your car is here, tap your space and set your leaving time so nobody blocks you in.'}),
+    h('p', {text:'The driveway cleared at ' + DRIVE_RESET + '.'}),
     h('div', {class:'btns'},
-      h('button', {class:'btn primary', type:'button', text:'Show the driveway', onclick: () => { hide(); $('sec-drive').scrollIntoView({block:'start'}); }}),
-      h('button', {class:'btn', type:'button', text:'My car is out', onclick: hide})));
+      h('button', {class:'btn primary', type:'button', text:'Add it', onclick: () => { hide(); $('sec-drive').scrollIntoView({block:'start'}); }}),
+      h('button', {class:'btn', type:'button', text:'It\'s out', onclick: hide})));
 }
 function renderNudge(){
   renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs();
@@ -1252,11 +1265,10 @@ function renderNudge(){
   const list = low.map(p => p.name + ' (' + Math.round(cars[p.id].soc) + '%)');
   const names = [list.slice(0, -1).join(', '), list[list.length - 1]].filter(Boolean).join(' and ');
   box.append(
-    h('h2', {text: low.length === 1 ? low[0].name + ' should charge tonight' : 'Low batteries and a free charger tonight'}),
-    h('p', {text: names + (low.length === 1 ? ' is' : ' are') + ' low and nobody has booked ' +
-      free.map(c => c.name).join(' or ') + ' tonight. It runs ' + CHEAP[0] + ' to ' + CHEAP[1] + '.'}),
+    h('h2', {text:'Low: ' + names}),
+    h('p', {text: free.map(c => c.name).join(' and ') + (free.length > 1 ? ' are' : ' is') + ' free tonight.'}),
     h('div', {class:'btns'}, ...low.filter(p => amOwner || p.id === me).slice(0, free.length * 2).map(p =>
-      h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book yourself' : 'Book ' + p.name) + ' on ' + free[0].name,
+      h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book me' : 'Book ' + p.name),
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
 /* Background phase from this phone's own clock: morning 5-11, day 11-17, evening 17-21, night 21-5. */
@@ -1628,21 +1640,22 @@ function renderNotes(){
   });
   all.sort((a,b) => b.t - a.t);
   const box = $('notes'); box.replaceChildren();
-  if (!all.length) box.append(h('p', {class:'muted small', style:'margin:0', text:'No notes yet.'}));
-  all.slice(0, NOTE_SHOW).forEach(n => {
+  if (!all.length) box.append(h('p', {class:'muted small', style:'margin:0', text:'No notes right now.'}));
+  const shown = notesOpen ? all.slice(0, NOTE_SHOW) : all.slice(0, 1);
+  shown.forEach(n => {
     const p = person(n.person), mine = n.uid === myId;
     box.append(h('article', {class:'note'},
-      h('div', {class:'note-head'},
-        h('b', {style:'--who:' + p.color}, h('i'), p.name),
-        h('span', {class:'muted', text: ago(new Date(n.t).toISOString()) + ', gone in ' + leftText(n.t + NOTE_HOURS * 3600e3 - Date.now())}),
-        h('span', {class:'spacer'}),
-        (canWrite && (mine || amOwner)) ? h('button', {class:'rm', type:'button', text:'Remove', 'aria-label':'Remove note from ' + p.name,
-          onclick: () => removeNote(n)}) : null),
-      h('p', {text:n.text})));
+      h('b', {style:'--who:' + p.color}, h('i'), p.name),
+      h('span', {class:'note-text', text:n.text}),
+      h('span', {class:'note-meta', text: ago(new Date(n.t).toISOString()), title:'Gone in ' + leftText(n.t + NOTE_HOURS * 3600e3 - Date.now())}),
+      (canWrite && (mine || amOwner)) ? h('button', {class:'rm', type:'button', text:'\u00d7', 'aria-label':'Remove note from ' + p.name,
+        onclick: () => removeNote(n)}) : null));
   });
+  if (all.length > 1) box.append(h('button', {class:'more', type:'button', text: notesOpen ? 'Show fewer' : 'Show all ' + Math.min(all.length, NOTE_SHOW) + ' notes',
+    onclick: () => { notesOpen = !notesOpen; renderNotes(); }}));
   const can = canWrite && myId && me;
   $('note-text').disabled = !can; $('note-post').disabled = !can;
-  $('note-text').placeholder = can ? 'Leave a note for everyone, e.g. I need the car by 7am' : (canWrite ? 'Pick your name to post a note' : 'Sign in to post a note');
+  $('note-text').placeholder = can ? 'Leave a note for everyone' : (canWrite ? 'Pick your name to post a note' : 'Sign in to post a note');
 }
 async function writeNotes(uid, change){
   const cur = noteDocs[uid] || {}, ids = Object.keys(cur).sort((a,b) => Date.parse(cur[b].at) - Date.parse(cur[a].at));
@@ -1659,7 +1672,7 @@ async function postNote(ev){
   try {
     const id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await writeNotes(myId, items => { items[id] = {text: text.slice(0, 280), person: me, at: new Date().toISOString()}; });
-    $('note-text').value = '';
+    $('note-text').value = ''; $('note-text').style.height = '';
   } catch (e) { $('note-err').textContent = saveError(e); }
   $('note-post').disabled = false;
 }
@@ -1781,6 +1794,7 @@ function wire(){
   $('form-soc').addEventListener('submit', submitSoc);
   $('form-me').addEventListener('submit', submitMe);
   $('note-form').addEventListener('submit', postNote);
+  $('note-text').addEventListener('input', () => { const t = $('note-text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 120) + 'px'; });
   $('form-release').addEventListener('submit', submitRelease);
   $('use-prev').addEventListener('click', () => { useMonth = -1; renderUsage(); });
   $('use-this').addEventListener('click', () => { useMonth = 0; renderUsage(); });
