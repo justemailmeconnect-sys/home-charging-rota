@@ -1206,6 +1206,7 @@ function unitArt(state, color, finish, car){
 /* The rear quarter of a car, its charge port door open and the charger's plug pushed home, seen through
    a round window tucked under the charger: crisp edges, no glow. */
 function carPort(el, car){
+  if (car.model === 'model3') return teslaPort(el, car);
   const paint = car.paint || 'var(--black)';
   const panel = 'M126 320 C113 300 112 266 120 246 C124 238 132 233 146 229 C170 224 200 222 230 222 L230 320 Z';   // rounded rear end
   const door = 'M166 250 Q165 247.5 168 246.8 L177 244.2 Q180.5 243.4 180.5 246.6 L180.5 270.6 Q180.5 273.8 177 273 L168 270.6 Q165 269.8 166 267.4 Z';
@@ -1231,6 +1232,40 @@ function carPort(el, car){
     el('rect', {x:'121', y:'250', width:'29', height:'18', rx:'7', fill:'var(--unit-cable)'}),                              // the plug, pushed in
     el('rect', {x:'124', y:'253', width:'20', height:'4', rx:'2', fill:'rgba(255,255,255,.16)'}),
     el('rect', {x:'144', y:'252', width:'3', height:'14', rx:'1.5', fill:'rgba(255,255,255,.1)'})));
+}
+/* A Tesla Model 3 from the back corner: smooth rounded tail, the glass roof running down to the boot, a
+   slim wrap-around tail light, and the charge port built into the tail light, its red door swung open.
+   (On the real car the port's ring lights blue while waiting and green while charging, as here.) */
+function teslaPort(el, car){
+  const paint = car.paint || 'var(--black)';
+  const body = 'M124 322 C111 302 109 272 114 254 C117 245 124 240 134 238 C160 233 198 228 232 226 L232 322 Z';
+  const glass = 'M131 238 C150 226 188 208 232 200 L232 226 C198 228 162 232 134 238 Z';
+  const lamp = 'M115 252 C119 245 126 242 136 241 L196 236 C198 236 199 238 198 240 L137 247 C129 248 122 251 117 258 Z';
+  const door = 'M163 249 Q162.5 246.8 165.5 246.4 L177 245 Q180 244.7 180 247.6 L180 266 Q180 268.8 177 268.6 L165.5 267.6 Q162.6 267.3 163 264.6 Z';
+  const wheel = [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+    return el('path', {d:'M' + (175 + c * 6).toFixed(1) + ' ' + (304 + sn * 6).toFixed(1) + ' Q' + (175 + Math.cos(a + .5) * 14).toFixed(1) + ' ' + (304 + Math.sin(a + .5) * 14).toFixed(1) +
+      ' ' + (175 + Math.cos(a + .25) * 19).toFixed(1) + ' ' + (304 + Math.sin(a + .25) * 19).toFixed(1), fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2.4', 'stroke-linecap':'round'}); });
+  return el('g', {},
+    el('circle', {cx:'158', cy:'264', r:'50', fill:paint, opacity:'.22', filter:'url(#u-car-halo)'}),                   // a very soft glow around the car
+    el('g', {'clip-path':'url(#u-car-window)'},
+      el('path', {d:glass, fill:'var(--car-glass)'}),                                                                     // glass roof, down to the boot
+      el('path', {d:'M136 236 C160 226 192 214 232 207', fill:'none', stroke:'rgba(255,255,255,.12)', 'stroke-width':'2'}),
+      el('path', {d:body, fill:paint}),                                                                                   // smooth body, no creases
+      el('path', {d:body, fill:'url(#u-car-shade)'}),
+      el('path', {d:lamp, fill:'var(--car-tail)', stroke:'rgba(0,0,0,.45)', 'stroke-width':'.8'}),                      // slim wrap-around tail light
+      el('path', {d:'M118 251 C122 246 128 244 137 243.5 L196 238.5', fill:'none', stroke:'rgba(255,190,180,.55)', 'stroke-width':'1'}),
+      el('path', {d:'M114 290 C116 300 120 310 125 322 L150 322 C140 314 130 302 124 288 Z', fill:'rgba(0,0,0,.28)'}),   // dark lower diffuser
+      el('path', {d:'M146 302 A30 30 0 0 1 204 302 Z', fill:'#0d0d0e'}),                                                  // wheel arch
+      el('circle', {cx:'175', cy:'304', r:'26', fill:'#1b1b1d'}),                                                         // tyre
+      el('circle', {cx:'175', cy:'304', r:'19', fill:'url(#u-rim)'}), ...wheel,                                           // aero wheel cover
+      el('circle', {cx:'175', cy:'304', r:'4', fill:'#2a2c30', stroke:'rgba(255,255,255,.25)', 'stroke-width':'1'}),
+      el('circle', {cx:'151', cy:'259', r:'12', fill:'#0b0b0c', stroke:'rgba(0,0,0,.5)', 'stroke-width':'1'}),           // the port, in the tail light
+      el('circle', {cx:'151', cy:'259', r:'12', fill:'none', class:'port-glow', filter:'url(#u-led-blur)'}),
+      el('circle', {cx:'151', cy:'259', r:'10.5', fill:'none', class:'port-ring'}),
+      el('path', {d:door, fill:'var(--car-tail)', stroke:'rgba(0,0,0,.4)', 'stroke-width':'1'}),                          // the port door: part of the light, swung open
+      el('rect', {x:'121', y:'250', width:'29', height:'18', rx:'7', fill:'var(--unit-cable)'}),                          // the plug, pushed in
+      el('rect', {x:'124', y:'253', width:'20', height:'4', rx:'2', fill:'rgba(255,255,255,.16)'}),
+      el('rect', {x:'144', y:'252', width:'3', height:'14', rx:'1.5', fill:'rgba(255,255,255,.1)'})));
 }
 /* People (not the owner) may hold one booking for a later night at a time; tonight's booking does not count. */
 function advanceBooking(who){ const t = currentNight(); return sessions.filter(o => o.who === who && o.date > t).sort((a,b) => a.date < b.date ? -1 : 1)[0] || null; }
