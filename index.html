@@ -336,6 +336,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="banner" id="note" role="status" style="border-color:var(--accent)" hidden></div>
     <div class="glass nudge" id="nudge" role="status" hidden></div>
     <div class="glass nudge" id="parkme" role="status" hidden></div>
+    <div class="glass nudge" id="moved" role="status" hidden></div>
   </header>
 
   <section class="glass" id="sec-notes" aria-labelledby="h-notes">
@@ -642,7 +643,8 @@ let cars = {};         // id -> {soc, updatedAt}
 let powerwall = null;  // {soc, updatedAt}
 let sessions = [];     // {id, who, charger, date, start, end}
 let layoutDoc = null;   // {drives:[{id,name,spaces,charger}]}
-let parking = {};       // person id -> {drive, slot, leave, updatedAt}
+let parking = {};       // person id -> {drive, slot, leave, updatedAt}; movedBy/movedAt when the owner placed them
+let moveNotice = {};    // person id -> the owner's last move or removal of their car that they have not reviewed
 let parkAt = null;      // {drive, slot}
 let lyDraft = [];
 const DEFAULT_LAYOUT = [
@@ -676,7 +678,9 @@ async function autoPark(who, driveId){
   if (cur && cur.drive === d.id && chargeable(d, cur.slot)) return '';
   for (let slot = d.spaces - 1; slot >= Math.max(0, d.spaces - 2); slot--){
     if (!occupant(d.id, slot)){
-      await db.doc('parking/' + who).set({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:new Date().toISOString()});
+      const at = new Date().toISOString();
+      await db.doc('parking/' + who).set(Object.assign({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:at},
+        amOwner && who !== me ? {movedBy: me || 'owner', movedAt: at} : {}));   // the owner placing someone else: they review it
       return person(who).name + ' is now in a charging space on ' + d.name + '.' + (cur && cur.leave ? '' : ' Tap your car there to set your leaving time, or Not leaving.');
     }
   }
@@ -1069,8 +1073,10 @@ function renderDrive(){
     for (let slot = d.spaces - 1; slot >= 0; slot--){
       const p = occupant(d.id, slot);
       const isBlocked = p && blocked.some(b => b.car.id === p.id);
-      const attrs = {class:'space' + (p ? ' taken' : ' free') + (isBlocked ? ' blocked' : ''), type: canWrite ? 'button' : null,
-        style: p ? '--who:' + p.color : null, onclick: canWrite ? () => openPark(d, slot) : null,
+      /* Everyone parks only themselves: a free space or their own. The owner can move anyone. */
+      const tap = canWrite && (amOwner || (me && (!p || p.id === me)));
+      const attrs = {class:'space' + (p ? ' taken' : ' free') + (isBlocked ? ' blocked' : ''), type: tap ? 'button' : null,
+        style: p ? '--who:' + p.color : null, onclick: tap ? () => openPark(d, slot) : null,
         'aria-label': d.name + ', space ' + (slot + 1) + ' from the road, ' + (p ? p.name : 'free')};
       const info = h('span', {class:'info'});
       if (p){
@@ -1083,9 +1089,10 @@ function renderDrive(){
         if (isBlocked) info.append(h('span', {class:'flag', text:'Blocked in'}));
       } else {
         info.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
-        if (canWrite) info.append(h('span', {class:'muted small', text:'Tap to park'}));
+        if (tap) info.append(h('span', {class:'muted small', text: amOwner ? 'Tap to park someone' : 'Tap to park'}));
       }
-      col.append(h(canWrite ? 'button' : 'div', attrs, carArt(p), info));
+      if (p && moveNotice[p.id]) info.append(h('span', {class:'tag', style:'color:var(--warn)', text:'Moved by ' + moverName(moveNotice[p.id])}));
+      col.append(h(tap ? 'button' : 'div', attrs, carArt(p), info));
     }
     col.append(h('div', {class:'end', text:'Road'}));
     box.append(col);
@@ -1116,6 +1123,28 @@ function renderDrive(){
 }
 /* From 22:00 until the cheap window ends, prompt anyone under LOW with nothing booked tonight,
    as long as a charger is still free tonight. */
+const moverName = n => (person(n.movedBy) && person(n.movedBy).name) || 'The rota owner';
+/* The owner moved your car (or took it off the driveway) since you last looked: ask you to review it. */
+function renderMoved(){
+  const box = $('moved'); box.replaceChildren(); box.hidden = true;
+  const n = me && moveNotice[me]; if (!n || !canWrite) return;
+  const d = drives().find(x => x.id === n.drive);
+  const where = n.removed || !d ? 'off the driveway' : 'on ' + d.name + ', space ' + (n.slot + 1) + ' of ' + d.spaces +
+    (n.slot === 0 ? ' (nearest the road)' : n.slot === d.spaces - 1 ? ' (nearest the house)' : '');
+  box.hidden = false;
+  box.append(h('h2', {text: moverName(n) + ' moved your car'}),
+    h('p', {text:'Your car is now ' + where + (n.movedAt ? ', ' + ago(n.movedAt) : '') + '. Review your new position' +
+      (n.removed ? ' and park again if it is still here.' : ' and leaving time.')}),
+    h('div', {class:'btns'},
+      h('button', {class:'btn', type:'button', text:'Show me', onclick: () => $('sec-drive').scrollIntoView({block:'start'})}),
+      h('button', {class:'btn primary', type:'button', text:'Looks good', onclick: async ev => {
+        ev.currentTarget.disabled = true;
+        try {
+          if (n.removed) await db.doc('parking/' + me).delete();
+          else await db.doc('parking/' + me).update({reviewed: true});
+        } catch (e) { note(saveError(e)); ev.currentTarget.disabled = false; }
+      }})));
+}
 /* If you are booked tonight but your car is not in a charging space that charger reaches, offer to move it. */
 function renderParkMe(){
   const box = $('parkme'); box.replaceChildren(); box.hidden = true;
@@ -1132,7 +1161,7 @@ function renderParkMe(){
       onclick: async ev => { ev.currentTarget.disabled = true; try { note(await autoPark(me, d.id) || 'Done.'); } catch (e) { note(saveError(e)); } }})));
 }
 function renderNudge(){
-  renderParkMe();
+  renderParkMe(); renderMoved();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
@@ -1314,11 +1343,14 @@ function openPark(d, slot){
   const cur = occupant(d.id, slot);
   const pos = slot === 0 ? 'nearest the road' : slot === d.spaces - 1 ? 'nearest the house' : 'in the middle';
   $('pk-where').textContent = d.name + ', space ' + (slot + 1) + ' of ' + d.spaces + ', ' + pos;
+  if (!amOwner && (!me || (cur && cur.id !== me))) return;
   const sel = $('pk-who'); sel.replaceChildren();
-  PEOPLE.forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car})));
-  if (cur) sel.append(h('option', {value:'', text:'Nobody (empty this space)'}));
+  (amOwner ? PEOPLE : [person(me)]).forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car})));
+  if (cur) sel.append(h('option', {value:'', text: cur.id === me ? 'Take my car off the driveway' : 'Nobody (take ' + cur.name + ' off the driveway)'}));
   const firstFree = PEOPLE.find(p => !parking[p.id]) || PEOPLE[0];
-  sel.value = cur ? cur.id : (me && !parking[me] ? me : firstFree.id);
+  sel.value = cur ? cur.id : (me ? me : firstFree.id);
+  sel.disabled = !amOwner && !cur;
+  $('pk-title').textContent = amOwner ? 'Park here' : cur ? 'Your car' : 'Park here';
   showParkWhen();
   $('pk-err').textContent = '';
   $('dlg-park').showModal();
@@ -1347,10 +1379,17 @@ async function submitPark(ev){
     else if ($('pk-leaving').checked && $('pk-leave').value) leave = $('pk-leave').value;
     else { $('pk-err').textContent = $('pk-leaving').checked ? 'Enter the leaving time.' : 'Choose a leaving time, or Not leaving.'; return; }
   }
+  if (!amOwner && ((who && who !== me) || (cur && cur.id !== me))){ $('pk-err').textContent = 'You can only park your own car.'; return; }
   $('pk-save').disabled = true;
   try {
-    if (who) await db.doc('parking/' + who).set({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:new Date().toISOString()});
-    if (cur && cur.id !== who) await db.doc('parking/' + cur.id).delete();
+    const at = new Date().toISOString();
+    /* When the owner places someone else, mark it so that person is asked to review their new position. */
+    const byOwner = person => amOwner && person !== me ? {movedBy: me || 'owner', movedAt: at} : {};
+    if (who) await db.doc('parking/' + who).set(Object.assign({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:at}, byOwner(who)));
+    if (cur && cur.id !== who){
+      if (amOwner && cur.id !== me) await db.doc('parking/' + cur.id).set({removed:true, leave: (parking[cur.id] && parking[cur.id].leave) || '', updatedAt:at, movedBy: me || 'owner', movedAt: at});
+      else await db.doc('parking/' + cur.id).delete();
+    }
     $('dlg-park').close();
   } catch (e) { $('pk-err').textContent = saveError(e); }
   $('pk-save').disabled = false;
@@ -1724,12 +1763,13 @@ async function init(){
     layoutDoc = snap.exists ? (snap.data() || null) : null; got(snap); render();
   }, fail);
   db.collection('parking').onSnapshot(snap => {
-    const next = {};
+    const next = {}, notices = {};
     snap.docs.forEach(d => {
       const v = d.data();
       if (person(d.id) && v && typeof v.drive === 'string' && Number.isInteger(v.slot) && v.slot >= 0) next[d.id] = v;
+      if (person(d.id) && v && v.movedBy && !v.reviewed) notices[d.id] = v;
     });
-    parking = next; got(snap); render();
+    parking = next; moveNotice = notices; got(snap); render();
   }, fail);
   db.doc('house/powerwall').onSnapshot(snap => {
     powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
