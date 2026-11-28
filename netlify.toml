@@ -4,6 +4,10 @@
   publish = "public"
   command = "cp index.html public/index.html"
 
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["firebase-admin"]
+
 [[headers]]
   for = "/sw.js"
   [headers.values]

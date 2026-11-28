@@ -75,6 +75,14 @@ The same `index.html` also runs as an installable app on its own web address, wi
 - `firestore.rules` are the database rules. People sign in anonymously and join once with the household code kept in `config/secret`, which nobody can read; only the rules compare against it. `config/owner {uids}` lists the owner's phones.
 - Android: open the link in Chrome and tap Install. iPhone: open it in Safari, Share, Add to Home Screen, then open the icon and join.
 
+## Push notifications (standalone app)
+
+- Each phone turns alerts on from a post-it or the menu (a tap is required; on iPhone only from the Home Screen app, iOS 16.4+). Its Firebase Cloud Messaging address is saved in `pushTokens/{uid}` with the person.
+- After a change someone else should hear about, the app calls `POST /api/notify` (`netlify/functions/notify.mts`) with its Firebase sign-in token: `moved` (owner moved your car), `battery` (someone changed your level), `note` (new note, to everyone else), `parked` (anyone newly blocked in, once per situation, tracked in `notifyState/{person}`). The function checks each claim against the database before sending.
+- `netlify/functions/evening.mts` runs at 10pm London: low cars with nothing booked hear that a charger is free; the owner gets a one-line summary of tonight.
+- The server signs in to Firebase with `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (Netlify environment variables, Functions scope). The web push key goes in `public/firebase-config.json` as `vapidKey`.
+- `netlify/lib/rota.mts` repeats a few constants from `index.html` (people, chargers, LOW, cheap window, 3pm reset); keep them in step.
+
 ## Not built yet
 
 - Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.

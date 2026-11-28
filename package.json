@@ -1,0 +1,8 @@
+{
+  "name": "home-charging-rota",
+  "private": true,
+  "description": "Server functions for the Home Charging Rota app: push notifications.",
+  "dependencies": {
+    "firebase-admin": "12.7.0"
+  }
+}

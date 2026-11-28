@@ -378,6 +378,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <div class="nudge postit alert" id="socby" role="status" hidden></div>
       <div class="nudge postit alert" id="blockedme" role="status" hidden></div>
       <div class="nudge postit alert" id="whereis" role="status" hidden></div>
+      <div class="nudge postit alert" id="pushask" role="status" hidden></div>
       <div class="notes" id="notes"></div>
       <button class="postit add" type="button" id="note-add" aria-label="Leave a note for everyone"><b>+</b> Note</button>
     </div>
@@ -470,6 +471,8 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <span class="small muted">This phone's ID</span>
     <code id="device-id"></code>
     <span class="small" id="device-role"></span>
+    <span class="small" id="push-line"></span>
+    <button class="btn" type="button" id="push-on" hidden>Turn on alerts</button>
     <button class="btn" type="button" id="device-copy">Copy ID</button>
   </div>
 </nav>
@@ -771,6 +774,8 @@ async function autoPark(who, driveId){
       const at = new Date().toISOString();
       await db.doc('parking/' + who).set(Object.assign({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:at},
         amOwner && who !== me ? {movedBy: me || 'owner', movedAt: at} : {}));   // the owner placing someone else: they review it
+      if (amOwner && who !== me) notifyServer('moved', {to: who});
+      notifyServer('parked');
       return person(who).name + ' is now in a charging space on ' + d.name + '.' + (cur && cur.leave ? '' : ' Tap your car there to set your leaving time, or Not leaving.');
     }
   }
@@ -1307,8 +1312,23 @@ function renderWhereIs(){
       h('button', {class:'btn primary', type:'button', text:'Add it', onclick: () => { hide(); $('sec-drive').scrollIntoView({block:'start'}); }}),
       h('button', {class:'btn', type:'button', text:'It\'s out', onclick: hide})));
 }
+function renderPushAsk(){
+  const box = $('pushask'); box.replaceChildren();
+  const st = pushState();
+  let asked = false; try { asked = localStorage.getItem('rota-push-asked') === '1'; } catch (e) {}
+  box.hidden = !(st === 'default' && me && !asked);
+  $('push-line').textContent = st === 'granted' ? 'Alerts are on for this phone.' : st === 'denied' ? 'Alerts are blocked in this phone\'s settings.' :
+    st === 'default' ? 'Alerts are off for this phone.' : '';
+  $('push-on').hidden = st !== 'default';
+  if (box.hidden) return;
+  box.append(h('h2', {text:'Turn on alerts'}),
+    h('p', {text:'Get told when your car is moved, you are blocked in, or a charger is free for you.'}),
+    h('div', {class:'btns'},
+      h('button', {class:'btn primary', type:'button', text:'Turn on', onclick: enablePush}),
+      h('button', {class:'btn', type:'button', text:'Not now', onclick: () => { try { localStorage.setItem('rota-push-asked', '1'); } catch (e) {} render(); }})));
+}
 function renderNudge(){
-  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs();
+  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs(); renderPushAsk();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
@@ -1463,7 +1483,7 @@ async function submitBook(ev){
     $('dlg-book').close();
     const when = rec.date === currentNight() ? 'tonight' : nice(parseYmd(rec.date));
     const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ' ' + (when === 'tonight' ? when : 'for ' + when) + ', ' + rec.start + ' to ' + rec.end + '.'];
-    try { await db.doc('cars/' + rec.who).set(socRecord(rec.who, soc)); }
+    try { await db.doc('cars/' + rec.who).set(socRecord(rec.who, soc)); if (rec.who !== me) notifyServer('battery', {to: rec.who}); }
     catch (e1) { msgs.push('The battery level did not save. Tap the battery tile to set it.'); }
     if (rec.date === currentNight()){
       try { msgs.push(await autoPark(rec.who, rec.drive)); } catch (e2) { msgs.push('The driveway space did not update. Pick it by hand.'); }
@@ -1534,10 +1554,15 @@ async function submitPark(ev){
     /* When the owner places someone else, mark it so that person is asked to review their new position. */
     const byOwner = person => amOwner && person !== me ? {movedBy: me || 'owner', movedAt: at} : {};
     if (who) await db.doc('parking/' + who).set(Object.assign({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:at}, byOwner(who)));
+    if (who && amOwner && who !== me) notifyServer('moved', {to: who});
     if (cur && cur.id !== who){
-      if (amOwner && cur.id !== me) await db.doc('parking/' + cur.id).set({removed:true, leave: (parking[cur.id] && parking[cur.id].leave) || '', updatedAt:at, movedBy: me || 'owner', movedAt: at});
+      if (amOwner && cur.id !== me){
+        await db.doc('parking/' + cur.id).set({removed:true, leave: (parking[cur.id] && parking[cur.id].leave) || '', updatedAt:at, movedBy: me || 'owner', movedAt: at});
+        notifyServer('moved', {to: cur.id});
+      }
       else await db.doc('parking/' + cur.id).delete();
     }
+    if (who) notifyServer('parked');
     $('dlg-park').close();
   } catch (e) { $('pk-err').textContent = saveError(e); }
   $('pk-save').disabled = false;
@@ -1756,6 +1781,7 @@ async function postNote(ev){
   try {
     const id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await writeNotes(myId, items => { items[id] = {text: text.slice(0, 280), person: me, at: new Date().toISOString()}; });
+    notifyServer('note', {noteId: id});
     $('note-text').value = ''; $('dlg-note').close();
   } catch (e) { $('note-err').textContent = saveError(e); }
   $('note-post').disabled = false;
@@ -1820,7 +1846,7 @@ async function submitMe(ev){
   $('me-save').disabled = true;
   try {
     await db.doc('members/' + myId).set({person: mePick, at: new Date().toISOString()});
-    me = mePick; $('dlg-me').close(); render(); welcome();
+    me = mePick; $('dlg-me').close(); render(); welcome(); savePushToken();
   } catch (e) { $('me-err').textContent = saveError(e); $('me-save').disabled = false; }
 }
 function openWhoAmIRefresh(){ $('dlg-me').close(); openWhoAmI(); }
@@ -1841,6 +1867,7 @@ async function submitSoc(ev){
     const wasRequired = socRequired, who = socFor;
     await db.doc(socFor === 'powerwall' ? 'house/powerwall' : 'cars/' + socFor).set(socFor === 'powerwall'
       ? {soc: Math.round(v), updatedAt: new Date().toISOString(), by: me || ''} : socRecord(socFor, v));
+    if (who !== 'powerwall' && who !== me) notifyServer('battery', {to: who});
     socRequired = false;
     $('dlg-soc').close();
     if (wasRequired){
@@ -1879,6 +1906,7 @@ function wire(){
   $('form-me').addEventListener('submit', submitMe);
   $('note-form').addEventListener('submit', postNote);
   $('note-add').addEventListener('click', () => openNote(''));
+  $('push-on').addEventListener('click', enablePush);
   wirePostitBar();
   $('note-cancel').addEventListener('click', () => $('dlg-note').close());
   $('form-release').addEventListener('submit', submitRelease);
@@ -1922,6 +1950,42 @@ function wire(){
    ====================================================================== */
 const FIREBASE_VERSION = '10.12.2';
 let backendKind = 'claude';
+let fbAuth = null, fbStore = null, fbMessaging = null, vapidKey = '';
+/* Tell the server about a change someone else should be alerted to. It checks the change in the database
+   before sending anything. Nothing happens inside Claude, and a failure never blocks the change itself. */
+async function notifyServer(type, extra){
+  if (backendKind !== 'firebase' || !fbAuth || !fbAuth.currentUser) return;
+  try {
+    const t = await fbAuth.currentUser.getIdToken();
+    await fetch('/api/notify', {method:'POST', headers:{'content-type':'application/json', authorization:'Bearer ' + t},
+      body: JSON.stringify(Object.assign({type}, extra || {}))});
+  } catch (e) {}
+}
+const pushSupported = () => backendKind === 'firebase' && !!vapidKey && !!fbMessaging && 'Notification' in window && 'serviceWorker' in navigator &&
+  (!isIos() || isInstalled());
+/* Save this phone's push address against its account and person, so the server knows where to send. */
+async function savePushToken(){
+  if (!pushSupported() || Notification.permission !== 'granted' || !me) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const token = await fbMessaging.getToken({vapidKey, serviceWorkerRegistration: reg});
+    if (token) await fbStore.doc('pushTokens/' + fbAuth.currentUser.uid).set({token, person: me, at: new Date().toISOString(), ios: isIos()});
+  } catch (e) {}
+}
+/* Asking for permission has to come straight from a tap (iPhones insist). */
+async function enablePush(){
+  if (!pushSupported()) return;
+  let perm = 'default';
+  try { perm = await Notification.requestPermission(); } catch (e) {}
+  if (perm === 'granted'){ await savePushToken(); note('Alerts are on for this phone.'); }
+  else if (perm === 'denied') note('Alerts are blocked. Turn them on for this app in your phone\'s settings.');
+  try { localStorage.setItem('rota-push-asked', '1'); } catch (e) {}
+  render();
+}
+function pushState(){
+  if (!pushSupported()) return 'unsupported';
+  return Notification.permission;   // 'default', 'granted' or 'denied'
+}
 function loadScript(src){
   return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('load ' + src)); document.head.append(s); });
 }
@@ -1956,6 +2020,15 @@ async function connectFirebase(){
   await loadScript(base + 'firebase-app-compat.js');
   await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
   const app = firebase.initializeApp(cfg), auth = app.auth(), fs = app.firestore();
+  fbAuth = auth; fbStore = fs; vapidKey = cfg.vapidKey || '';
+  if (vapidKey && 'Notification' in window && 'serviceWorker' in navigator){
+    try {
+      await loadScript(base + 'firebase-messaging-compat.js');
+      fbMessaging = app.messaging();
+      /* With the app open, show the alert inside the app instead of as a phone notification. */
+      fbMessaging.onMessage(m => { const n = (m && m.notification) || {}; note([n.title, n.body].filter(Boolean).join(': ')); });
+    } catch (e) { fbMessaging = null; }
+  }
   try { await fs.enablePersistence({synchronizeTabs: true}); } catch (e) {}   // works offline and opens instantly next time
   const u = auth.currentUser || (await new Promise(ok => { const off = auth.onAuthStateChanged(x => { off(); ok(x); }); })) ||
             (await auth.signInAnonymously()).user;
@@ -2101,6 +2174,7 @@ async function init(){
       membersLoaded = true;
       /* Opening dialogs (not writing) from here: pick a name the first time, otherwise ask for the charge level. */
       if (!me && canWrite && myId) setTimeout(openWhoAmI); else setTimeout(welcome);
+      setTimeout(savePushToken, 1500);
     }
   }, fail);
   setInterval(() => { if (!document.hidden) render(); }, 60000);
