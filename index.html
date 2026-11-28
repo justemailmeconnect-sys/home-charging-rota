@@ -99,6 +99,9 @@ body:has(dialog[open]),body.menu-open{overflow:hidden}
 .topbar .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .topbar .orb{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 30% 30%,#7fe3c4,#0f9d77 60%,#0a5c47)}
 header{display:flex;flex-direction:column;gap:12px}
+/* The owner section is its own page (#admin); the rota page never shows it. */
+body:not(.owner-view) #sec-admin, body.owner-view main > section:not(#sec-admin), body.owner-view .hello{display:none}
+#sec-admin .back{align-self:flex-start;margin-bottom:12px}
 .hello{padding:4px 6px 0;display:flex;flex-direction:column;gap:10px}
 .summary{display:flex;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
@@ -431,6 +434,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   </section>
 
   <section class="glass" id="sec-admin" aria-labelledby="h-admin" hidden>
+    <button class="btn back" id="admin-back" type="button">← Back to the rota</button>
     <div class="sec-head">
       <h2 id="h-admin">Owner</h2>
       <span class="muted small">Only you see this</span>
@@ -781,15 +785,16 @@ let parkAt = null;      // {drive, slot}
 let lyDraft = [];
 const DEFAULT_LAYOUT = [
   {id:'d1', name:'Powerwall side', spaces:2, charger:'andersen-1'},
-  {id:'d2', name:'Gym side', spaces:3, charger:'andersen-2'}
+  {id:'d2', name:'Long Grass side', spaces:3, charger:'andersen-2'}
 ];
+const RENAMED_DRIVES = {'Gym side':'Long Grass side'};   // old names in a saved layout, shown under their new name
 function validDrives(doc){
   if (!doc || !Array.isArray(doc.drives)) return null;
   const out = [];
   doc.drives.slice(0, 6).forEach(d => {
     if (!d || !/^[a-z0-9-]{1,24}$/.test(d.id || '') || typeof d.name !== 'string') return;
     const n = Math.round(Number(d.spaces)); if (!(n >= 1 && n <= 4)) return;
-    out.push({id:d.id, name:d.name.slice(0, 30) || 'Driveway', spaces:n, charger: charger(d.charger) ? d.charger : ''});
+    out.push({id:d.id, name: RENAMED_DRIVES[d.name] || d.name.slice(0, 30) || 'Driveway', spaces:n, charger: charger(d.charger) ? d.charger : ''});
   });
   return out.length ? out : null;
 }
@@ -849,7 +854,9 @@ function blockers(list){   // list: [{name, slot, ts}] for one driveway; ts null
   });
   return out;
 }
-let shownNights = 14;   // upcoming nights listed after tonight
+const FIRST_NIGHTS = 3;
+function nightsLimit(){ return amOwner ? MAX_NIGHTS : MAX_AHEAD_DAYS; }   // the owner can look further ahead
+let shownNights = FIRST_NIGHTS;   // upcoming nights listed after tonight; the rest open with Show more nights
 const MAX_NIGHTS = 60;
 let canWrite = false;
 let db = null;
@@ -1136,7 +1143,8 @@ function renderNights(){
   const box = $('nights'); box.replaceChildren();
   const first = addDays(parseYmd(currentNight()), 1);
   for (let i = 0; i < shownNights; i++) box.append(nightCard(ymd(addDays(first, i))));
-  $('more-nights').hidden = shownNights >= MAX_NIGHTS;
+  const more = shownNights < nightsLimit();
+  $('more-nights').textContent = more ? 'Show more nights' : 'Show fewer nights';
 }
 /* Each car seen from above, nose towards the garage, drawn to its real length and width (decimetres).
    body: half-widths down the car from the nose. cabin: [start, end, front half-width, rear half-width]. */
@@ -1732,8 +1740,16 @@ let useMonth = 0;          // 0 this month, -1 last month
 let skodaDoc = null;       // house/skoda: whether the Enyaq is connected, last read, key expiry, problems
 let teslaDoc = null;       // house/tesla: connected accounts, devices, which person each is, usage against the monthly limit
 let resetArm = null;       // the member id whose Reset was tapped once
+/* Two pages: the rota, and the owner page at #admin (owner only). */
+function applyView(){
+  const owner = amOwner && location.hash === '#admin', was = document.body.classList.contains('owner-view');
+  document.body.classList.toggle('owner-view', owner);
+  document.querySelectorAll('.side button[data-go]').forEach(b => { if (owner || b.dataset.go === 'sec-admin') b.setAttribute('aria-current', String(owner && b.dataset.go === 'sec-admin')); });
+  if (owner !== was) window.scrollTo(0, 0);
+}
 function renderAdmin(){
   $('sec-admin').hidden = !amOwner; $('go-admin').hidden = !amOwner;
+  applyView();
   if (!amOwner) return;
   const box = $('people'); box.replaceChildren();
   PEOPLE.forEach(p => {
@@ -2078,8 +2094,8 @@ function wire(){
     setTimeout(() => { $('tesla-now').disabled = false; }, 3000);
   });
   const th = location.hash.match(/^#tesla-(\w+)/);
-  if (th){ history.replaceState(null, '', location.pathname);
-    setTimeout(() => note({connected:'Tesla connected. Match each car to its person in the Owner section.', cancelled:'Tesla sign-in was cancelled.', expired:'That Tesla sign-in took too long. Try again.', failed:'Tesla sign-in did not work. Try again.'}[th[1]] || ''), 1500); }
+  if (th){ history.replaceState(null, '', location.pathname + '#admin'); applyView();
+    setTimeout(() => note({connected:'Tesla connected. Match each car to its person below.', cancelled:'Tesla sign-in was cancelled.', expired:'That Tesla sign-in took too long. Try again.', failed:'Tesla sign-in did not work. Try again.'}[th[1]] || ''), 1500); }
   $('push-test').addEventListener('click', async () => {
     const b = $('push-test'); b.disabled = true; b.textContent = 'Sending…';
     await savePushToken();
@@ -2118,14 +2134,23 @@ function wire(){
   $('scrim').addEventListener('click', () => closeMenu(true));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer()) closeMenu(true); });
   dock.forEach(b => b.addEventListener('click', () => {
-    setDock(b.dataset.go); if (drawer()) closeMenu(false);
+    if (drawer()) closeMenu(false);
+    if (b.dataset.go === 'sec-admin'){ if (location.hash !== '#admin') location.hash = 'admin'; applyView(); return; }
+    if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search);
+    applyView(); setDock(b.dataset.go);
     $(b.dataset.go).scrollIntoView({block:'start'});
   }));
+  window.addEventListener('hashchange', applyView);
+  $('admin-back').addEventListener('click', () => { if (history.length > 1 && location.hash === '#admin') history.back(); else { history.replaceState(null, '', location.pathname + location.search); applyView(); } });
   if ('IntersectionObserver' in window){
     const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) setDock(e.target.id); }); }, {rootMargin:'-35% 0px -60% 0px'});
-    ['sec-notes','sec-tonight','sec-cars','sec-drive','sec-admin','sec-cal'].forEach(id => io.observe($(id)));
+    ['sec-notes','sec-tonight','sec-cars','sec-drive','sec-cal'].forEach(id => io.observe($(id)));
   }
-  $('more-nights').addEventListener('click', () => { shownNights = Math.min(MAX_NIGHTS, shownNights + 14); renderNights(); });
+  $('more-nights').addEventListener('click', () => {
+    const fewer = shownNights >= nightsLimit();
+    shownNights = fewer ? FIRST_NIGHTS : shownNights < MAX_AHEAD_DAYS ? MAX_AHEAD_DAYS : Math.min(nightsLimit(), shownNights + 14); renderNights();
+    if (fewer) $('sec-cal').scrollIntoView({block:'start'});
+  });
 }
 /* ======================================================================
    Standalone app backend. Inside Claude the page uses Claude's shared database; opened from its own web
