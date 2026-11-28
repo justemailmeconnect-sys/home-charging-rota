@@ -4,5 +4,6 @@
   "projectId": "home-charging-rota",
   "storageBucket": "home-charging-rota.firebasestorage.app",
   "messagingSenderId": "802824197054",
-  "appId": "1:802824197054:web:840f5352a71953b22d5fef"
+  "appId": "1:802824197054:web:840f5352a71953b22d5fef",
+  "vapidKey": "BJ743ZPA8Gfmza24suYCkEFFbQzKuJVpyQoB9aHjFiiNg3bTC8_acpsvwF_e8z0zLr2hv7DQr-PtXVFLVvZof54"
 }
