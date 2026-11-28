@@ -93,5 +93,10 @@ check('other nights ignore tonight\'s low', Math.abs(app('chargeEff')('2026-11-3
 check('the bill split is unchanged (no night given)', !/allowing/.test(app('chargePlan')('nida', 'andersen-1', '23:30', '05:30', 20).text))
 check('frost temperature written with a minus sign', app('fmtTemp')(-0.6) === '−1°C' && app('fmtTemp')(0.4) === '0°C')
 
+/* ---- battery colours ---- */
+const tone = app('liquidTone')
+check('battery colour bands', [[100,'green'],[80,'green'],[79,'blue'],[60,'blue'],[59,'purple'],[40,'purple'],[39,'maroon'],[20,'maroon'],[19,'red'],[0,'red']]
+  .every(([v, t]) => tone(v) === t))
+
 console.log(fail ? fail + ' failed' : 'all passed')
 process.exit(fail ? 1 : 0)
