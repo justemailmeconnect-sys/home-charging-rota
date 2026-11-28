@@ -43,10 +43,16 @@
   --evening-top:#ffd9a8; --evening-l:#ffb08f; --evening-r:#f59fb0; --evening-low:#c9a6e0; --evening-a:#ffe7d4; --evening-b:#f1d3e3;
   --night-top:#fbe8c8;   --night-l:#a9a4dc;   --night-r:#c49bc9;   --night-low:#7f86c4;   --night-a:#c9c3e6;   --night-b:#9aa0d0;
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
-  /* charge levels in Apple's system colours: green over 70%, orange 30% to 70%, red under 30%.
-     Text over the fill is dark, as on Apple's own green and orange, so it stays readable. */
-  --fill-high:#34c759; --fill-mid:#ff9500; --fill-low:#ff3b30;
-  --fill-high-ink:var(--ink); --fill-mid-ink:var(--ink); --fill-low-ink:var(--ink);
+  /* green for "done" marks: the booking tick and the end of the countdown bar */
+  --fill-high:#34c759;
+  /* charge levels as glass liquid: green over 70%, petrol teal 30% to 70%, red under 30%. Each runs
+     from the surface (top) to a deeper shade at the bottom. Text in the liquid is white; every top
+     colour keeps white text at 4.5:1 or better (green 4.6, teal 4.9, red 5.9), and the bottoms more. */
+  --liq-high-top:#16873f; --liq-high-bottom:#106436;
+  --liq-mid-top:#0f7b98;  --liq-mid-bottom:#0c5a70;
+  --liq-low-top:#c42121;  --liq-low-bottom:#8a1818;
+  --liq-ink:#ffffff;
+  --liq-sheen:linear-gradient(90deg,transparent 0,rgba(255,255,255,.16) 14%,transparent 30%,transparent 78%,rgba(255,255,255,.08) 90%,transparent 100%);
   /* the wall charger drawing: charcoal body, oak front panel, black cable */
   /* the two chargers' finishes: walnut front on a stone body, and carbon front on a black body */
   --stone:#cfcac3; --stone-hi:#f1eee9; --stone-lo:#a9a39b; --walnut-hi:#8a5a3a; --walnut-lo:#5a3722;
@@ -144,13 +150,16 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .car .muted{color:var(--ink)}
 .state{font-size:13px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
 .state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
-/* The tile is a beaker: deep colour fills it from the bottom to the battery level (green over 70%,
-   yellow 30% to 70%, red under 30%). The fill holds a second copy of the tile's text in a colour that
-   reads on it, clipped to the filled part, so text changes colour exactly where the level crosses it. */
-.liquid{position:absolute;inset:0;z-index:2;pointer-events:none;background:var(--liq);color:var(--liq-ink);
+/* The tile is a beaker of glass liquid: colour fills it from the bottom to the battery level (green over
+   70%, petrol teal 30% to 70%, red under 30%), lighter at the surface and deeper at the bottom, with a
+   soft reflection down the glass and a glowing line at the surface. The fill holds a second copy of the
+   tile's text in white, clipped to the filled part, so every letter turns white exactly where the
+   liquid reaches it, however high the level. */
+.liquid{position:absolute;inset:0;z-index:2;pointer-events:none;color:var(--liq-ink);
+  background:var(--liq-sheen),linear-gradient(180deg,var(--liq-top),var(--liq-bottom)) bottom/100% var(--fill) no-repeat;
   -webkit-clip-path:inset(calc(100% - var(--fill)) 0 0 0);clip-path:inset(calc(100% - var(--fill)) 0 0 0)}
-.liquid .muted:not(.state){color:inherit}
-.liquid::after{content:"";position:absolute;left:0;right:0;top:calc(100% - var(--fill));height:2px;background:rgba(255,255,255,.4)}
+.liquid .muted:not(.state), .liquid .name, .liquid .soc{color:inherit}
+.liquid::after{content:"";position:absolute;left:0;right:0;top:calc(100% - var(--fill));height:2px;background:rgba(255,255,255,.7);box-shadow:0 0 10px rgba(255,255,255,.45)}
 .liquid.full::after{display:none}
 
 /* ---------- motion: only where it says something, once, and never under reduced motion ---------- */
@@ -1044,7 +1053,7 @@ function liquid(soc, parts){
   if (soc == null) return null;
   const tone = soc > 70 ? 'high' : soc >= LOW ? 'mid' : 'low';
   return h('span', {class:'liquid' + (soc >= 100 ? ' full' : ''), 'aria-hidden':'true',
-    style:'--fill:' + soc + '%;--liq:var(--fill-' + tone + ');--liq-ink:var(--fill-' + tone + '-ink)'},
+    style:'--fill:' + soc + '%;--liq-top:var(--liq-' + tone + '-top);--liq-bottom:var(--liq-' + tone + '-bottom)'},
     h('span', {class:'face'}, ...parts()));
 }
 /* A battery tile: its text, plus the fill carrying a recoloured copy of the same text. */
