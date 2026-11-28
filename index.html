@@ -13,7 +13,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Home Charging Rota</title>
+<title>Home Charging Rota: our two chargers, booked for the cheap rate</title>
+<meta name="description" content="Book one of the two Andersen chargers at home for the 23:30 to 05:30 cheap rate, see every car's battery and park without blocking anyone in.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Home Charging Rota">
+<meta property="og:description" content="Book a home charger for the 23:30 to 05:30 cheap rate, and see everyone's battery and parking.">
+<meta property="og:url" content="https://home-charging-rota.netlify.app/">
+<meta property="og:image" content="https://home-charging-rota.netlify.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -95,7 +104,7 @@ input,select,textarea{font-size:16px!important}
 body:has(dialog[open]),body.menu-open{overflow:hidden}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .muted{color:var(--muted)}
-.small{font-size:12.5px}
+.small{font-size:13.5px}
 
 .glass{background:var(--glass);border:1px solid var(--stroke);border-radius:26px;
   -webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);
@@ -133,7 +142,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .car .soc span{font-size:18px;font-weight:700;opacity:.7}
 /* Muted grey is too faint over the coloured fill, so secondary lines in a tile use ink and stay smaller instead. */
 .car .muted{color:var(--ink)}
-.state{font-size:12.5px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
+.state{font-size:13px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
 .state.charging{color:var(--good)} .state.low{color:var(--crit)} .state.booked{color:var(--ink)}
 /* The tile is a beaker: deep colour fills it from the bottom to the battery level (green over 70%,
    yellow 30% to 70%, red under 30%). The fill holds a second copy of the tile's text in a colour that
@@ -185,7 +194,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .drives{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 18px}
 .drive{display:flex;flex-direction:column;gap:2px;min-width:0}
 .drive h3{font-size:15px;overflow-wrap:anywhere}
-.end{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;padding:2px 6px}
+.end{font-size:13px;color:var(--muted);font-weight:600;padding:2px 6px}
 .space{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;width:100%;padding:4px 6px;border:0;
   border-radius:12px;background:transparent;text-align:left;min-width:0}
 .car-art{width:34px;height:auto;display:block;overflow:visible;justify-self:center}
@@ -202,9 +211,9 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .space.gone{opacity:.5}
 .space .info{display:flex;flex-direction:column;gap:1px;min-width:0}
 .space .pname{font-size:15px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
-.space .meta{font-size:12px;font-weight:600;color:var(--muted)}
-.space .tag{font-size:11.5px;font-weight:700;color:var(--good)}
-.space .flag{font-size:11.5px;font-weight:700;color:var(--crit)}
+.space .meta{font-size:14px;font-weight:600;color:var(--muted)}
+.space .tag{font-size:13px;font-weight:700;color:var(--good)}
+.space .flag{font-size:13px;font-weight:700;color:var(--crit)}
 
 /* tonight: one drawn wall charger per unit */
 .units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -228,6 +237,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .unit .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
+.unit .cta.quiet{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 /* notes: short messages for the whole household */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* car at home or out, on the opening update */
@@ -255,7 +265,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
   background:#fff;text-align:left;min-width:0}
 .name-opt b{display:inline-flex;align-items:center;gap:6px;font-size:15px}
 .name-opt b i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
-.name-opt span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.name-opt span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .name-opt[aria-checked="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
 .name-opt:disabled{opacity:.45;cursor:default}
 /* evening prompt: from 22:00, someone low and a charger still free tonight */
@@ -273,20 +283,20 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .postits .notes{display:contents}
 .postit{flex:none;width:150px;min-height:96px;position:relative;display:flex;flex-direction:column;gap:3px;
   padding:15px 10px 8px;background:var(--postit);color:var(--ink);border:0;border-radius:2px 2px 12px 2px;text-align:left;
-  box-shadow:0 1px 1px rgba(60,40,20,.12),0 6px 12px rgba(60,40,20,.16);transform:rotate(var(--tilt,-1deg));font-size:12.5px;line-height:1.3}
+  box-shadow:0 1px 1px rgba(60,40,20,.12),0 6px 12px rgba(60,40,20,.16);transform:rotate(var(--tilt,-1deg));font-size:13.5px;line-height:1.35}
 .postit:nth-child(even){--tilt:1.1deg}
 .postit:nth-child(3n){--tilt:-.4deg}
 .postit::before{content:"";position:absolute;top:-5px;left:50%;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;
   background:radial-gradient(circle at 35% 32%, var(--pin-hi) 0, var(--pin) 45%, var(--pin-lo) 100%);box-shadow:0 2px 3px rgba(0,0,0,.35)}
 .postit.alert{background:var(--postit-alert)}
-.postit h2{font-size:12.5px;line-height:1.25;font-weight:700}
-.postit p{margin:0;font-size:11.5px;line-height:1.3}
+.postit h2{font-size:14px;line-height:1.25;font-weight:700}
+.postit p{margin:0;font-size:13.5px;line-height:1.35}
 .postit .btns{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:4px}
-.postit .btn{min-height:28px;padding:3px 9px;font-size:11.5px}
-.postit .who{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12px}
+.postit .btn{min-height:44px;padding:6px 12px;font-size:13px}
+.postit .who{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:13px}
 .postit .who i{width:8px;height:8px;border-radius:50%;background:var(--who);flex:none}
 .postit .note-text{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.postit .note-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;font-size:10.5px;color:var(--muted)}
+.postit .note-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;font-size:13px;color:var(--muted)}
 .postit .rm{border:0;background:transparent;color:var(--crit);font-weight:700;font-size:16px;line-height:1;width:30px;height:26px;margin:-6px -6px -6px 0;border-radius:8px}
 .postit.add{width:84px;min-height:96px;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:var(--muted);
   background:rgba(255,241,168,.55);border:1.5px dashed rgba(45,34,24,.25);box-shadow:none}
@@ -297,21 +307,22 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .install{align-self:flex-start}
 /* this phone's ID in the menu (the standalone app), for setting up the owner */
 .device{margin-top:auto;padding:12px 6px 4px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.device code{font-size:12px;overflow-wrap:anywhere;word-break:break-all;background:rgba(255,255,255,.6);padding:4px 6px;border-radius:8px;user-select:all;-webkit-user-select:all}
+.device code{font-size:13px;overflow-wrap:anywhere;word-break:break-all;background:rgba(255,255,255,.6);padding:4px 6px;border-radius:8px;user-select:all;-webkit-user-select:all}
 /* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
 .ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .ahead h3{font-size:15px}
-.ahead-day{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.ahead-day{font-size:13px;font-weight:700;color:var(--muted);margin-top:6px}
 .ahead-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:6px 10px;border-radius:12px;
   background:var(--tile);border:1px solid var(--stroke);text-align:left;width:100%}
 .ahead-row .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
 .ahead-row .who i{width:10px;height:10px;border-radius:50%;background:var(--who);flex:none}
-.ahead-row .where{font-size:12.5px;color:var(--muted);font-weight:600;text-align:right;overflow-wrap:anywhere}
+.ahead-row .where{font-size:13.5px;color:var(--muted);font-weight:600;text-align:right;overflow-wrap:anywhere}
 /* calendar */
 .nights{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:900px){.nights{grid-template-columns:1fr 1fr}}
-.night{background:var(--tile);border:1px solid var(--stroke);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.night.tonight{background:var(--solid)}
+.nights{gap:18px}
+.night{display:flex;flex-direction:column;gap:10px;min-width:0;padding-top:14px;border-top:1px solid var(--line)}
+.night:first-child{border-top:0;padding-top:2px}
 .night-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 
 /* side menu: a fixed sidebar on the left on wide screens, a drawer from the left on phones */
@@ -345,7 +356,7 @@ form{display:flex;flex-direction:column;gap:12px}
 .field input,.field select{padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;min-height:42px;width:100%;font-weight:500}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .presets{display:flex;flex-wrap:wrap;gap:6px}
-.presets .btn{font-size:12.5px;padding:6px 11px;min-height:32px}
+.presets .btn{font-size:13.5px;padding:6px 12px;min-height:44px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}
 .actions .spacer{flex:1}
 .err{color:var(--crit);font-size:13.5px;margin:0;font-weight:600}
@@ -430,7 +441,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
       <div class="nudge postit alert" id="whereis" role="status" hidden></div>
       <div class="nudge postit alert" id="pushask" role="status" hidden></div>
       <div class="notes" id="notes"></div>
-      <button class="postit add" type="button" id="note-add" aria-label="Leave a note for everyone"><b>+</b> Note</button>
+      <button class="postit add" type="button" id="note-add" aria-label="Leave a note for everyone"><b>+</b> Add a note</button>
     </div>
     <div class="postit-bar" id="postit-bar" aria-hidden="true" hidden><span class="track"><span class="thumb" id="postit-thumb"></span></span></div>
   </section>
@@ -524,7 +535,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 
   <section class="glass" id="sec-cal" aria-labelledby="h-cal">
     <div class="sec-head">
-      <h2 id="h-cal">Coming up</h2>
+      <h2 id="h-cal">Nights ahead</h2>
       <span class="muted small">Book further ahead</span>
     </div>
     <p class="muted small" id="ahead-limit" hidden></p>
@@ -545,7 +556,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   <button type="button" data-go="sec-tonight">Tonight</button>
   <button type="button" data-go="sec-cars">Batteries</button>
   <button type="button" data-go="sec-drive">Driveway</button>
-  <button type="button" data-go="sec-cal">Coming up</button>
+  <button type="button" data-go="sec-cal">Nights ahead</button>
   <button type="button" data-go="sec-admin" id="go-admin" hidden>Owner</button>
   <div class="device" id="device" hidden>
     <span class="small muted">This phone's ID</span>
@@ -725,7 +736,7 @@ const PEOPLE = [
   {id:'asif',         name:'Asif',         short:'As', car:'Tesla Model 3',              color:'#2457d6', kw:11, kwh:75, model:'model3', paint:'#1f3f99'},
   {id:'zainab',       name:'Zainab',       short:'Za', car:'Tesla Model 3',              color:'#c2410c', kw:11, kwh:75, model:'model3', paint:'#b3121b'},
   {id:'raza',         name:'Raza',         short:'Ra', car:'Tesla Model 3',              color:'#0b7a5d', kw:11, kwh:75, model:'model3', paint:BLACK},
-  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq Coupé',          color:'#7c3aed', kw:11, kwh:77, model:'enyaq-coupe', paint:BLACK},
+  {id:'abdul-haleem', name:'Abdul Haleem', short:'AH', car:'Skoda Enyaq Coupé',          color:'#0e7490', kw:11, kwh:77, model:'enyaq-coupe', paint:BLACK},
   {id:'nida',         name:'Nida',         short:'Ni', car:'Mini Cooper E',              color:'#be185d', kw:11, kwh:36.6, model:'mini', paint:BLACK},
   {id:'ali',          name:'Ali',          short:'Al', car:'Porsche Cayenne S Electric', color:'#a16207', kw:22, kwh:108, model:'cayenne', paint:BLACK},
   {id:'dad',          name:'Dad',          short:'Da', car:'Porsche Taycan 4S',          color:'#5b6b82', kw:11, kwh:97, model:'taycan', paint:BLACK}
@@ -985,13 +996,15 @@ function validSession(id, d){
 }
 
 /* ---------- tiny DOM helper (text only, never markup) ---------- */
+/* A number never breaks from its unit: "26.6 kWh", "11 kW", "3 h ago", "14 nights" stay on one line. */
+const glue = v => String(v).replace(/(\d) (kWh|kW|h|min|day|days|night|nights|p)\b/g, '$1\u00a0$2');
 function h(tag, attrs){
   const el = document.createElement(tag);
   for (const k in (attrs||{})){
     const v = attrs[k];
     if (v == null || v === false) continue;
     if (k === 'class') el.className = v;
-    else if (k === 'text') el.textContent = v;
+    else if (k === 'text') el.textContent = glue(v);
     else if (k === 'style') el.setAttribute('style', v);
     else if (k.slice(0,2) === 'on') el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v);
@@ -1159,7 +1172,7 @@ function unitTile(ds, ch){
   const tap = bookable || (!free && canWrite && amOwner) || mineToRelease;
   const lines = [unitArt(live ? 'live' : free ? 'free' : 'booked', free ? null : person(list[0].who).color, ch.finish), h('span', {class:'uname', text:ch.name}),
     h('span', {class:'muted small', text: ch.kw + ' kW' + (dv ? ' \u00b7 ' + dv.name : '')})];
-  if (free) lines.push(bookable ? h('span', {class:'cta', text: isTonight ? 'Book tonight' : 'Book'}) : h('span', {class:'muted small', text: inReach ? 'Free' : 'Opens ' + MAX_AHEAD_DAYS + ' nights ahead'}));
+  if (free) lines.push(bookable ? h('span', {class: isTonight ? 'cta' : 'cta quiet', text: isTonight ? 'Book tonight' : 'Book this night'}) : h('span', {class:'muted small', text: inReach ? 'Free' : 'Opens ' + MAX_AHEAD_DAYS + ' nights ahead'}));
   list.forEach(s => {
     const p = person(s.who);
     lines.push(h('span', {class:'who', style:'--who:' + p.color}, h('i'), p.name),
@@ -1359,7 +1372,7 @@ function renderDrive(){
     const col = h('div', {class:'drive'},
       h('h3', {text:d.name}),
       h('span', {class:'muted small', text: d.charger ? charger(d.charger).name : 'No charger'}),
-      h('div', {class:'end', text: d.charger ? 'Garage \u00b7 charger' : 'Garage'}));
+      h('div', {class:'end', text: d.charger ? 'Garage and charger' : 'Garage'}));
     const here = [];
     for (let slot = 0; slot < d.spaces; slot++){
       const p = occupant(d.id, slot);
