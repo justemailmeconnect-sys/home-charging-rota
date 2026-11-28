@@ -15,12 +15,16 @@
    Tuned for iPhone (Safari) and Samsung (Samsung Internet, Chrome): 16px form text so iOS does not zoom,
    hover only where there is a mouse, no tap delay, safe areas, and a solid fallback where blur is missing. */
 :root{
-  --bg:#d3bea4; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
+  --bg:#fbeee8; --ink:#1f1c19; --muted:#574f47; --on-accent:#ffffff; --accent:#1f1c19;
   --glass:rgba(255,255,255,.36); --tile:rgba(255,255,255,.60); --solid:rgba(255,255,255,.86);
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
-  /* background: late-afternoon light at the top fading to a dusk lilac at the bottom, the evening the rota is for */
-  --sky-top:#eee3d3; --sky-mid:#d3bea4; --sky-low:#b7a39d; --glow-lamp:#fbf3e6; --glow-clay:#c39268; --glow-dusk:#8f7fa6;
+  /* background: a soft sky that follows the clock on each phone. Each phase is a top glow, a left and a
+     right wash, a bottom wash and a base gradient. Night is the cheap-rate window, so it goes periwinkle. */
+  --morning-top:#fff3d6; --morning-l:#ffd0b5; --morning-r:#ffc2c8; --morning-low:#f6d7ef; --morning-a:#fff6ee; --morning-b:#fbe9ec;
+  --day-top:#fffaf0;     --day-l:#ffe2c4;     --day-r:#d4e6ff;     --day-low:#ffe9d6;     --day-a:#fffaf3;     --day-b:#f4efe9;
+  --evening-top:#ffd9a8; --evening-l:#ffb08f; --evening-r:#f59fb0; --evening-low:#c9a6e0; --evening-a:#ffe7d4; --evening-b:#f1d3e3;
+  --night-top:#fbe8c8;   --night-l:#a9a4dc;   --night-r:#c49bc9;   --night-low:#7f86c4;   --night-a:#c9c3e6;   --night-b:#9aa0d0;
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
   /* charge levels in Apple's system colours: green over 70%, orange 30% to 70%, red under 30%.
      Text over the fill is dark, as on Apple's own green and orange, so it stays readable. */
@@ -38,16 +42,29 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
   font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
-body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
-body::before{background:
-  radial-gradient(55% 38% at 14% 4%, var(--glow-lamp) 0, transparent 70%),       /* warm light from above */
-  radial-gradient(42% 32% at 96% 30%, var(--glow-clay) 0, transparent 72%),      /* brick and timber off to the side */
-  radial-gradient(70% 45% at 82% 100%, var(--glow-dusk) 0, transparent 70%),     /* dusk settling at the bottom */
-  radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(60,40,24,.22) 100%),/* soft edge shading */
-  linear-gradient(178deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%)}
-/* very fine grain so the frosted glass has texture to blur, like render or tarmac rather than flat paint */
-body::after{opacity:.16;mix-blend-mode:multiply;background-size:180px 180px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* the four skies sit behind the page; the current one is opaque and the others fade out */
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0}
+.sky.morning{--t:var(--morning-top);--l:var(--morning-l);--r:var(--morning-r);--lo:var(--morning-low);--a:var(--morning-a);--b:var(--morning-b)}
+.sky.day{--t:var(--day-top);--l:var(--day-l);--r:var(--day-r);--lo:var(--day-low);--a:var(--day-a);--b:var(--day-b)}
+.sky.evening{--t:var(--evening-top);--l:var(--evening-l);--r:var(--evening-r);--lo:var(--evening-low);--a:var(--evening-a);--b:var(--evening-b)}
+.sky.night{--t:var(--night-top);--l:var(--night-l);--r:var(--night-r);--lo:var(--night-low);--a:var(--night-a);--b:var(--night-b)}
+.sky{background:
+  radial-gradient(70% 50% at 50% 0%, var(--t) 0, transparent 70%),
+  radial-gradient(60% 45% at 0% 40%, var(--l) 0, transparent 70%),
+  radial-gradient(60% 45% at 100% 55%, var(--r) 0, transparent 70%),
+  radial-gradient(80% 50% at 50% 100%, var(--lo) 0, transparent 70%),
+  linear-gradient(180deg, var(--a), var(--b))}
+/* night: the glow is a small moon at the top right, and the panels firm up so text stays easy to read */
+.sky.night{background:
+  radial-gradient(40% 28% at 85% 6%, var(--t) 0, transparent 70%),
+  radial-gradient(60% 45% at 0% 35%, var(--l) 0, transparent 70%),
+  radial-gradient(60% 45% at 100% 60%, var(--r) 0, transparent 70%),
+  radial-gradient(90% 55% at 50% 100%, var(--lo) 0, transparent 70%),
+  linear-gradient(180deg, var(--a), var(--b))}
+:root[data-sky="morning"] .sky.morning,:root[data-sky="day"] .sky.day,
+:root[data-sky="evening"] .sky.evening,:root[data-sky="night"] .sky.night{opacity:1}
+:root[data-sky="night"]{--glass:rgba(255,255,255,.62);--tile:rgba(255,255,255,.78)}
+@media (prefers-reduced-motion:no-preference){:root.sky-ready .sky{transition:opacity 2.5s ease}}
 main{max-width:1080px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,calc(env(safe-area-inset-bottom) + 16px)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:30px;line-height:1.1;font-weight:600}
@@ -257,6 +274,8 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 </style>
 </head>
 <body>
+<div class="sky morning" aria-hidden="true"></div><div class="sky day" aria-hidden="true"></div>
+<div class="sky evening" aria-hidden="true"></div><div class="sky night" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="u-body" x1="0" y1="0" x2="1" y2="1">
@@ -926,6 +945,12 @@ function renderNudge(){
       h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book yourself' : 'Book ' + p.name) + ' on ' + free[0].name,
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
+/* Background phase from this phone's own clock: morning 5-11, day 11-17, evening 17-21, night 21-5. */
+function skyPhase(d){ const h = d.getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night'; }
+function applySky(){
+  const phase = skyPhase(new Date()), root = document.documentElement;
+  if (root.dataset.sky !== phase) root.dataset.sky = phase;
+}
 function render(){
   renderNudge(); renderNotes();
   renderDrive();
@@ -1285,6 +1310,10 @@ function wire(){
   $('more-nights').addEventListener('click', () => { shownNights = Math.min(MAX_NIGHTS, shownNights + 14); renderNights(); });
 }
 async function init(){
+  applySky();
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('sky-ready')));   // fade only after the first paint
+  setInterval(applySky, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) applySky(); });
   wire(); render();
   banner('Loading the shared rota…');
   const use = n => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
