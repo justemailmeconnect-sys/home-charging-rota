@@ -2,7 +2,7 @@
    The caller proves who they are with their Firebase sign-in token, and every message is checked against
    the database before it is sent, so the app cannot be used to send made-up alerts. */
 import type { Config } from "@netlify/functions"
-import { app, db, personOfUid, ownerUids, tokensForPerson, tokensForUids, tokensExceptUid, push, PEOPLE, activeParking, blockedMap, names } from "../lib/rota.mts"
+import { app, db, personOfUid, tokensForPerson, tokensForUids, tokensExceptUid, push, PEOPLE, activeParking, blockedMap, names } from "../lib/rota.mts"
 
 const recent = (iso: unknown, ms = 3 * 60e3) => typeof iso === "string" && Date.now() - Date.parse(iso) < ms
 
@@ -21,7 +21,7 @@ export default async (req: Request) => {
   let sent = 0
 
   if (type === "moved" && PEOPLE[to] && to !== me) {
-    if (!(await ownerUids()).includes(uid)) return new Response("Owner only", { status: 403 })
+    /* Anyone in the household can move or remove someone else's car; the record must say it was them, just now. */
     const p = (await db().doc("parking/" + to).get()).data()
     if (p && p.movedBy === me && recent(p.movedAt) && !p.reviewed) {
       const where = p.removed ? "off the driveway" : "to a new space"

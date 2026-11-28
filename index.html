@@ -674,6 +674,8 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </label>
     <p class="err" id="pk-err" role="alert"></p>
     <div class="actions">
+      <button class="btn danger" type="button" id="pk-remove" hidden>Remove from driveway</button>
+      <span class="spacer"></span>
       <button class="btn" type="button" id="pk-cancel">Cancel</button>
       <button class="btn primary" type="submit" id="pk-save">Save</button>
     </div>
@@ -959,8 +961,8 @@ async function autoPark(who, driveId){
     if (!occupant(d.id, slot)){
       const at = new Date().toISOString();
       await db.doc('parking/' + who).set(Object.assign({drive:d.id, slot:slot, leave:(cur && cur.leave) || '', updatedAt:at},
-        amOwner && who !== me ? {movedBy: me || 'owner', movedAt: at} : {}));   // the owner placing someone else: they review it
-      if (amOwner && who !== me) notifyServer('moved', {to: who});
+        who !== me ? {movedBy: me || 'owner', movedAt: at} : {}));   // placing someone else: they review it
+      if (who !== me) notifyServer('moved', {to: who});
       notifyServer('parked');
       return person(who).name + ' is now in a charging space on ' + d.name + '.' + (cur && cur.leave ? '' : ' Tap your car there to set your leaving time, or Not leaving.');
     }
@@ -1615,7 +1617,7 @@ function renderDrive(){
       const p = occupant(d.id, slot);
       const isBlocked = p && blocked.some(b => b.car.id === p.id);
       /* Everyone parks only themselves: a free space or their own. The owner can move anyone. */
-      const tap = canWrite && (amOwner || (me && (!p || p.id === me)));
+      const tap = canWrite && (amOwner || !!me);   // anyone who has picked their name can park, move or remove any car
       const attrs = {class:'space' + (p ? ' taken' : ' free') + (isBlocked ? ' blocked' : ''), type: tap ? 'button' : null,
         style: p ? '--who:' + p.color : null, onclick: tap ? () => openPark(d, slot) : null,
         'aria-label': d.name + ', space ' + (slot + 1) + ' from the road, ' + (p ? p.name : 'free')};
@@ -1630,7 +1632,7 @@ function renderDrive(){
         if (isBlocked) info.append(h('span', {class:'flag', text:'Blocked in'}));
       } else {
         info.append(h('span', {class:'meta', text: chargeable(d, slot) ? 'Free charging space' : 'Free'}));
-        if (tap) info.append(h('span', {class:'muted small', text: amOwner ? 'Tap to park someone' : 'Tap to park'}));
+        if (tap) info.append(h('span', {class:'muted small', text:'Tap to park a car'}));
       }
       if (p && moveNotice[p.id]) info.append(h('span', {class:'tag', style:'color:var(--warn)', text:'Moved by ' + moverName(moveNotice[p.id])}));
       if (p){
@@ -1671,7 +1673,7 @@ function renderDrive(){
 }
 /* From 22:00 until the cheap window ends, prompt anyone under LOW with nothing booked tonight,
    as long as a charger is still free tonight. */
-const moverName = n => (person(n.movedBy) && person(n.movedBy).name) || 'The rota owner';
+const moverName = n => (person(n.movedBy) && person(n.movedBy).name) || (n.movedBy === 'owner' ? 'The rota owner' : 'Someone');
 /* The owner moved your car (or took it off the driveway) since you last looked: ask you to review it. */
 function renderMoved(){
   const box = $('moved'); box.replaceChildren(); box.hidden = true;
@@ -2454,19 +2456,26 @@ async function deleteBook(){
 }
 
 /* ---------- parking dialog ---------- */
+/* Anyone who has picked their name can park any car in any space, move a car, or take one off the driveway.
+   Moving or removing someone else's car marks their record (movedBy/movedAt) so they are told and asked to check it. */
 function openPark(d, slot){
   parkAt = {drive:d.id, slot:slot};
   const cur = occupant(d.id, slot);
   const pos = slot === 0 ? 'nearest the road' : slot === d.spaces - 1 ? 'nearest the house' : 'in the middle';
   $('pk-where').textContent = d.name + ', space ' + (slot + 1) + ' of ' + d.spaces + ', ' + pos;
-  if (!amOwner && (!me || (cur && cur.id !== me))) return;
+  if (!amOwner && !me) return;
   const sel = $('pk-who'); sel.replaceChildren();
-  (amOwner ? PEOPLE : [person(me)]).forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car})));
-  if (cur) sel.append(h('option', {value:'', text: cur.id === me ? 'Take my car off the driveway' : 'Nobody (take ' + cur.name + ' off the driveway)'}));
+  PEOPLE.forEach(p => {
+    const r = parking[p.id], at = r ? drives().find(x => x.id === r.drive) : null;
+    const where = cur && cur.id === p.id ? ' (here now)' : at ? ' (now on ' + at.name + ')' : '';
+    sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car + where}));
+  });
   const firstFree = PEOPLE.find(p => !parking[p.id]) || PEOPLE[0];
-  sel.value = cur ? cur.id : (me ? me : firstFree.id);
-  sel.disabled = !amOwner && !cur;
-  $('pk-title').textContent = amOwner ? 'Park here' : cur ? 'Your car' : 'Park here';
+  sel.value = cur ? cur.id : (me && !parking[me] ? me : firstFree.id);
+  sel.disabled = false;
+  $('pk-title').textContent = !cur ? 'Park here' : cur.id === me ? 'Your car' : cur.name + '\u2019s car';
+  $('pk-remove').hidden = !cur;
+  $('pk-remove').textContent = cur ? (cur.id === me ? 'Take my car off the driveway' : 'Remove ' + cur.name + ' from the driveway') : '';
   showParkWhen();
   $('pk-err').textContent = '';
   $('dlg-park').showModal();
@@ -2485,35 +2494,42 @@ function syncParkWhen(){
   $('pk-time-field').hidden = !who || !$('pk-leaving').checked;
   $('pk-leave').required = !!who && $('pk-leaving').checked;
 }
+/* Mark a record when someone else's car is placed or removed, so its owner is told and reviews it. */
+const movedMark = (pid, at) => pid !== me ? {movedBy: me || 'owner', movedAt: at} : {};
 async function submitPark(ev){
   ev.preventDefault();
   const who = $('pk-who').value, cur = occupant(parkAt.drive, parkAt.slot);
   $('pk-err').textContent = '';
-  let leave = '';
-  if (who){
-    if ($('pk-staying').checked) leave = NOT_LEAVING;
-    else if ($('pk-leaving').checked && $('pk-leave').value) leave = $('pk-leave').value;
-    else { $('pk-err').textContent = $('pk-leaving').checked ? 'Enter the leaving time.' : 'Choose a leaving time, or Not leaving.'; return; }
-  }
-  if (!amOwner && ((who && who !== me) || (cur && cur.id !== me))){ $('pk-err').textContent = 'You can only park your own car.'; return; }
+  if (!who) return;
+  /* Your own car needs a leaving time or Not leaving. Someone else's keeps what they set, unless you pick one. */
+  let leave = (parking[who] && parking[who].leave) || '';
+  if ($('pk-staying').checked) leave = NOT_LEAVING;
+  else if ($('pk-leaving').checked && $('pk-leave').value) leave = $('pk-leave').value;
+  else if ($('pk-leaving').checked){ $('pk-err').textContent = 'Enter the leaving time.'; return; }
+  else if (who === me){ $('pk-err').textContent = 'Choose a leaving time, or Not leaving.'; return; }
   $('pk-save').disabled = true;
   try {
     const at = new Date().toISOString();
-    /* When the owner places someone else, mark it so that person is asked to review their new position. */
-    const byOwner = person => amOwner && person !== me ? {movedBy: me || 'owner', movedAt: at} : {};
-    if (who) await db.doc('parking/' + who).set(Object.assign({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:at}, byOwner(who)));
-    if (who && amOwner && who !== me) notifyServer('moved', {to: who});
-    if (cur && cur.id !== who){
-      if (amOwner && cur.id !== me){
-        await db.doc('parking/' + cur.id).set({removed:true, leave: (parking[cur.id] && parking[cur.id].leave) || '', updatedAt:at, movedBy: me || 'owner', movedAt: at});
-        notifyServer('moved', {to: cur.id});
-      }
-      else await db.doc('parking/' + cur.id).delete();
-    }
-    if (who) notifyServer('parked');
+    await db.doc('parking/' + who).set(Object.assign({drive:parkAt.drive, slot:parkAt.slot, leave:leave, updatedAt:at}, movedMark(who, at)));
+    if (who !== me) notifyServer('moved', {to: who});
+    if (cur && cur.id !== who) await takeOff(cur.id, at);   // whoever was in this space comes off the driveway
+    notifyServer('parked');
     $('dlg-park').close();
   } catch (e) { $('pk-err').textContent = saveError(e); }
   $('pk-save').disabled = false;
+}
+/* Take a car off the driveway: your own simply goes; someone else's is kept as removed until they review it. */
+async function takeOff(pid, at){
+  if (pid === me) { await db.doc('parking/' + pid).delete(); return; }
+  await db.doc('parking/' + pid).set(Object.assign({removed:true, leave:(parking[pid] && parking[pid].leave) || '', updatedAt:at}, movedMark(pid, at)));
+  notifyServer('moved', {to: pid});
+}
+async function removePark(){
+  const cur = parkAt && occupant(parkAt.drive, parkAt.slot); if (!cur) return;
+  $('pk-remove').disabled = true; $('pk-err').textContent = '';
+  try { await takeOff(cur.id, new Date().toISOString()); $('dlg-park').close(); note(cur.id === me ? 'Your car is off the driveway.' : cur.name + ' is off the driveway. They will be told.'); }
+  catch (e) { $('pk-err').textContent = saveError(e); }
+  $('pk-remove').disabled = false;
 }
 
 /* ---------- layout dialog ---------- */
@@ -2900,6 +2916,7 @@ function wire(){
   $('bk-charger').addEventListener('input', syncFromCharger);
   $('form-park').addEventListener('submit', submitPark);
   $('pk-cancel').addEventListener('click', () => $('dlg-park').close());
+  $('pk-remove').addEventListener('click', removePark);
   $('pk-who').addEventListener('input', showParkWhen);
   ['pk-leaving','pk-staying'].forEach(id => $(id).addEventListener('change', () => { $('pk-err').textContent = ''; syncParkWhen(); if ($('pk-leaving').checked) $('pk-leave').focus(); }));
   $('edit-layout').addEventListener('click', openLayout);
