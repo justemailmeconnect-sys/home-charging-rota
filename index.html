@@ -338,6 +338,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="glass nudge" id="parkme" role="status" hidden></div>
     <div class="glass nudge" id="moved" role="status" hidden></div>
     <div class="glass nudge" id="socby" role="status" hidden></div>
+    <div class="glass nudge" id="blockedme" role="status" hidden></div>
   </header>
 
   <section class="glass" id="sec-notes" aria-labelledby="h-notes">
@@ -1178,8 +1179,38 @@ function renderSocBy(){
         try { await db.doc('cars/' + me).update({seen: true}); } catch (e) { note(saveError(e)); ev.currentTarget.disabled = false; }
       }})));
 }
+/* Who is between this person's car and the road and will not be gone before they need to leave. */
+function blockedBy(pid){
+  const r = parking[pid], now = Date.now();
+  const mine = r && leaveTs(r); if (!r || mine == null || mine < now) return [];
+  return PEOPLE.filter(p => p.id !== pid && parking[p.id] && parking[p.id].drive === r.drive && parking[p.id].slot < r.slot)
+    .map(p => { const t = leaveTs(parking[p.id]); return {p, rec: parking[p.id], ts: (t != null && t >= now) ? t : null}; })
+    .filter(b => b.ts == null || b.ts > mine);
+}
+/* Tell a blocked-in person who is in the way, so they can sort it out; dismissing lasts until the situation changes. */
+function renderBlockedMe(){
+  const box = $('blockedme'); box.replaceChildren(); box.hidden = true;
+  if (!me || !canWrite) return;
+  const list = blockedBy(me); if (!list.length) return;
+  const r = parking[me], d = drives().find(x => x.id === r.drive);
+  const key = 'blocked:' + [r.drive, r.slot, r.leave].concat(list.map(b => b.p.id + '@' + b.rec.slot + '@' + (b.rec.leave || ''))).join('|');
+  try { if (localStorage.getItem('rota-dismissed') === key) return; } catch (e) {}
+  const why = b => b.rec.leave === NOT_LEAVING ? b.p.name + ' is not leaving' :
+    b.ts == null ? b.p.name + ' has not set a leaving time' : b.p.name + ' leaves at ' + b.rec.leave;
+  const names = list.map(b => b.p.name);
+  box.hidden = false;
+  box.append(h('h2', {text:'You are blocked in'}),
+    h('p', {text:'You leave at ' + r.leave + ' from ' + (d ? d.name : 'the driveway') + ', but ' + list.map(why).join(' and ') +
+      ', between you and the road. Sort out a swap with ' + (names.length > 1 ? 'them' : names[0]) + ' before then.'}),
+    h('div', {class:'btns'},
+      h('button', {class:'btn primary', type:'button', text:'Leave a note for ' + names.join(' and '), onclick: () => {
+        $('note-text').value = names.join(' and ') + ', I am behind you on ' + (d ? d.name : 'the driveway') + ' and need to leave at ' + r.leave + '. Can we swap?';
+        $('sec-notes').scrollIntoView({block:'start'}); $('note-text').focus();
+      }}),
+      h('button', {class:'btn', type:'button', text:'Sorted', onclick: () => { try { localStorage.setItem('rota-dismissed', key); } catch (e) {} box.hidden = true; }})));
+}
 function renderNudge(){
-  renderParkMe(); renderMoved(); renderSocBy();
+  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));

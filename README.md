@@ -56,6 +56,7 @@ A "night" runs midday to midday. A session's `date` is the day the night starts,
 - From 22:00 until the cheap window ends, if a charger is still free tonight, the page prompts anyone under 30% with nothing booked, with a button that books them straight in.
 - Parking a car needs a leaving time, or Not leaving.
 - People park only themselves: a free space, or their own car. Only the owner can move someone else or take them off the driveway. When the owner does (including by booking someone into tonight's charging space), that person's parking record gets `movedBy`/`movedAt`. The next time they open the rota they see "Abdul Haleem moved your car" with their new position, and their car is labelled until they tap Looks good (`reviewed: true`). A car taken off is stored as `removed: true` until they review it. The page cannot send push notifications to other people's phones.
+- Someone who is blocked in sees "You are blocked in" when they open the rota, naming who is in the way (not leaving, no leaving time, or leaving later), with a button that drafts a note to them. Sorted hides it on that phone until the situation changes.
 - A car is flagged "Blocked in" when someone nearer the road leaves later or has no leaving time.
 
 ## People, cars and chargers
