@@ -252,6 +252,9 @@ section.glass{padding:16px;scroll-margin-top:12px}
 #note-text{font:inherit;color:inherit;width:100%;resize:vertical;min-height:84px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff}
 /* install button shown in the browser before the app is installed */
 .install{align-self:flex-start}
+/* this phone's ID in the menu (the standalone app), for setting up the owner */
+.device{margin-top:auto;padding:12px 6px 4px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.device code{font-size:12px;overflow-wrap:anywhere;word-break:break-all;background:rgba(255,255,255,.6);padding:4px 6px;border-radius:8px;user-select:all;-webkit-user-select:all}
 /* booked ahead: who is scheduled on later nights, listed under tonight's chargers */
 .ahead{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .ahead h3{font-size:15px}
@@ -463,6 +466,12 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   <button type="button" data-go="sec-drive">Driveway</button>
   <button type="button" data-go="sec-cal">Coming up</button>
   <button type="button" data-go="sec-admin" id="go-admin" hidden>Owner</button>
+  <div class="device" id="device" hidden>
+    <span class="small muted">This phone's ID</span>
+    <code id="device-id"></code>
+    <span class="small" id="device-role"></span>
+    <button class="btn" type="button" id="device-copy">Copy ID</button>
+  </div>
 </nav>
 
 <dialog id="dlg-book" aria-labelledby="bk-title">
@@ -1971,6 +1980,14 @@ async function connectFirebase(){
   let owners = [];
   try { const o = await fs.doc('config/owner').get(); owners = (o.exists && o.data().uids) || []; } catch (e) {}
   const user = { id: async () => uid, isOwner: async () => owners.includes(uid), can: async () => true };
+  /* Show this phone's ID in the menu so the owner can be set up in the Firebase console. */
+  $('device').hidden = false; $('device-id').textContent = uid;
+  $('device-role').textContent = owners.includes(uid) ? 'This phone is the owner.' : owners.length ? '' : 'No owner set yet. Put this ID in config/owner to make this phone the owner.';
+  $('device-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(uid); $('device-copy').textContent = 'Copied'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('device-id')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('device-copy').textContent = 'Selected, now copy'; }
+    setTimeout(() => { $('device-copy').textContent = 'Copy ID'; }, 2500);
+  };
   return {db: firebaseDb(fs), user};
 }
 function sessionStorageGet(k){ try { return sessionStorage.getItem(k); } catch (e) { return null; } }
