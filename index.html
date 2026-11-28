@@ -339,6 +339,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="glass nudge" id="moved" role="status" hidden></div>
     <div class="glass nudge" id="socby" role="status" hidden></div>
     <div class="glass nudge" id="blockedme" role="status" hidden></div>
+    <div class="glass nudge" id="whereis" role="status" hidden></div>
   </header>
 
   <section class="glass" id="sec-notes" aria-labelledby="h-notes">
@@ -385,6 +386,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <p class="banner" id="layout-note" hidden>This is an example layout. Use Edit layout to set your real driveways and how many cars deep each one is.</p>
     <div class="drives" id="drives" style="margin-top:10px"></div>
     <p class="muted small" id="away" style="margin:10px 0 0"></p>
+    <p class="muted small" style="margin:4px 0 0">The driveway clears every day at 3pm. Put your car back on it when you park.</p>
   </section>
 
   <section class="glass" id="sec-admin" aria-labelledby="h-admin" hidden>
@@ -647,6 +649,19 @@ let sessions = [];     // {id, who, charger, date, start, end}
 let layoutDoc = null;   // {drives:[{id,name,spaces,charger}]}
 let parking = {};       // person id -> {drive, slot, leave, updatedAt}; movedBy/movedAt when the owner placed them
 let moveNotice = {};    // person id -> the owner's last move or removal of their car that they have not reviewed
+let parkingAll = {}, noticesAll = {};   // as stored; parking and moveNotice hold only what was entered since the last reset
+const DRIVE_RESET = '15:00';            // the driveway clears every day at this time and everyone enters their car again
+/* The most recent daily reset: today at 15:00 once it has passed, otherwise yesterday at 15:00. */
+function lastDriveReset(now){
+  const n = now || new Date(), a = DRIVE_RESET.split(':').map(Number), d = new Date(n);
+  d.setHours(a[0], a[1], 0, 0);
+  if (d > n) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+function applyDriveReset(){
+  const cut = lastDriveReset(), keep = o => { const r = {}; for (const k in o) if (Date.parse(o[k].updatedAt) >= cut) r[k] = o[k]; return r; };
+  parking = keep(parkingAll); moveNotice = keep(noticesAll);
+}
 let parkAt = null;      // {drive, slot}
 let lyDraft = [];
 const DEFAULT_LAYOUT = [
@@ -1209,8 +1224,22 @@ function renderBlockedMe(){
       }}),
       h('button', {class:'btn', type:'button', text:'Sorted', onclick: () => { try { localStorage.setItem('rota-dismissed', key); } catch (e) {} box.hidden = true; }})));
 }
+/* After the 3pm reset, ask people whose car is not on the map to put it back, once per reset per phone. */
+function renderWhereIs(){
+  const box = $('whereis'); box.replaceChildren(); box.hidden = true;
+  if (!me || !canWrite || parking[me]) return;
+  const key = 'whereis:' + lastDriveReset();
+  try { if (localStorage.getItem('rota-whereis') === key) return; } catch (e) {}
+  const hide = () => { try { localStorage.setItem('rota-whereis', key); } catch (e) {} box.hidden = true; };
+  box.hidden = false;
+  box.append(h('h2', {text:'Where is your car?'}),
+    h('p', {text:'The driveway clears every day at ' + DRIVE_RESET + '. If your car is here, tap your space and set your leaving time so nobody blocks you in.'}),
+    h('div', {class:'btns'},
+      h('button', {class:'btn primary', type:'button', text:'Show the driveway', onclick: () => { hide(); $('sec-drive').scrollIntoView({block:'start'}); }}),
+      h('button', {class:'btn', type:'button', text:'My car is out', onclick: hide})));
+}
 function renderNudge(){
-  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe();
+  renderParkMe(); renderMoved(); renderSocBy(); renderBlockedMe(); renderWhereIs();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
@@ -1237,6 +1266,7 @@ function applySky(){
   if (root.dataset.sky !== phase) root.dataset.sky = phase;
 }
 function render(){
+  applyDriveReset();
   renderNudge(); renderNotes(); renderAdmin();
   renderDrive();
   $('cars-hint').hidden = !canWrite;
@@ -1826,7 +1856,7 @@ async function init(){
       if (person(d.id) && v && typeof v.drive === 'string' && Number.isInteger(v.slot) && v.slot >= 0) next[d.id] = v;
       if (person(d.id) && v && v.movedBy && !v.reviewed) notices[d.id] = v;
     });
-    parking = next; moveNotice = notices; got(snap); render();
+    parkingAll = next; noticesAll = notices; got(snap); render();
   }, fail);
   db.doc('house/powerwall').onSnapshot(snap => {
     powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
