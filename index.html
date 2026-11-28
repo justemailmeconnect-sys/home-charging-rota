@@ -794,8 +794,22 @@ const parseYmd = s => { const a = s.split('-').map(Number); return new Date(a[0]
 const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const off = t => { const a = t.split(':').map(Number); return ((a[0]*60 + a[1] - 720) + 1440) % 1440; };
 function span(start, end){ const a = off(start); let b = off(end); if (b === 0) b = 1440; return [a,b]; }
-function currentNight(now){ const w = ukNow(now ? now.getTime() : Date.now()); if (w.getHours() < 12) w.setDate(w.getDate() - 1); return ymd(w); }
-function nowOff(now){ const n = ukNow(now ? now.getTime() : Date.now()); return ((n.getHours()*60 + n.getMinutes() - 720) + 1440) % 1440; }
+/* "Tonight" is named by the evening it starts on, and it turns over when the cheap window ends (05:30):
+   on Saturday from 05:30 onwards, tonight is Saturday night into Sunday morning; between midnight and
+   05:30 on Sunday it is still Saturday night, because that charge is running. */
+const NIGHT_TURN = CHEAP[1];
+const minsOf = t => { const a = t.split(':').map(Number); return a[0] * 60 + a[1]; };
+function currentNight(now){
+  const w = ukNow(now ? now.getTime() : Date.now());
+  if (w.getHours() * 60 + w.getMinutes() < minsOf(NIGHT_TURN)) w.setDate(w.getDate() - 1);
+  return ymd(w);
+}
+/* Minutes from midday on tonight's date, on the same scale as off(): 0 at 12:00, 690 at 23:30, 1050 at
+   05:30 the next morning. From 05:30 to midday it is negative (tonight has not started yet). */
+function nowOff(now){
+  const w = ukNow(now ? now.getTime() : Date.now()), m = w.getHours() * 60 + w.getMinutes();
+  return m < minsOf(NIGHT_TURN) ? m + 720 : m - 720;
+}
 function overlaps(a, b){ return a[0] < b[1] && b[0] < a[1]; }
 const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1428,13 +1442,13 @@ function renderDrive(){
   const night = currentNight(), nOff = nowOff(), warned = new Set();
   /* someone charging past the time they said they leave */
   sessions.forEach(s => {
-    if (s.date !== night) return;
+    if (s.date !== night || nOff < 0) return;   // tonight's warnings start at midday, once the morning's cars have gone
     const r = parking[s.who], lt = leaveTs(r); if (lt == null) return;
     const endTs = nextOccurrence(s.end, ukToMs(new Date(parseYmd(s.date).setHours(12))));
     if (lt < endTs && lt > now) clashes.push(person(s.who).name + ' leaves at ' + r.leave + ' but the charge runs to ' + s.end + '. Unplug first.');
   });
   sessions.forEach(s => {
-    if (s.date !== night || span(s.start, s.end)[1] <= nOff || warned.has(s.who)) return;
+    if (s.date !== night || nOff < 0 || span(s.start, s.end)[1] <= nOff || warned.has(s.who)) return;
     const d = ds.find(x => x.charger === s.charger); if (!d) return;
     const r = parking[s.who];
     if (!(r && r.drive === d.id && chargeable(d, r.slot))){
@@ -1476,6 +1490,7 @@ function renderMoved(){
 function renderParkMe(){
   const box = $('parkme'); box.replaceChildren(); box.hidden = true;
   if (!me || !canWrite) return;
+  if (nowOff() < 0) return;   // the morning: last night's cars are still out, tonight's prompt starts at midday
   const s = sessions.find(x => x.who === me && x.date === currentNight() && span(x.start, x.end)[1] > nowOff());
   if (!s) return;
   const d = drives().find(x => x.id === s.drive && x.charger === s.charger) || drives().find(x => x.charger === s.charger);
@@ -1726,8 +1741,12 @@ async function submitBook(ev){
     const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ' ' + (when === 'tonight' ? when : 'for ' + when) + ', ' + rec.start + ' to ' + rec.end + '.'];
     try { await db.doc('cars/' + rec.who).set(socRecord(rec.who, soc)); if (rec.who !== me) notifyServer('battery', {to: rec.who}); }
     catch (e1) { msgs.push('The battery level did not save. Tap the battery tile to set it.'); }
-    if (rec.date === currentNight()){
+    if (rec.date === currentNight() && nowOff() >= off(DRIVE_RESET)){
       try { msgs.push(await autoPark(rec.who, rec.drive)); } catch (e2) { msgs.push('The driveway space did not update. Pick it by hand.'); }
+    } else if (rec.date === currentNight()){
+      /* booked in the morning or early afternoon: a space picked now would be cleared at the 3pm reset */
+      const dv = drives().find(x => x.id === rec.drive);
+      msgs.push('The driveway resets at 3pm, so park in the charging space on ' + (dv ? dv.name : 'the driveway') + ' after that.');
     }
     note(msgs.filter(Boolean).join(' '));
   } catch (e) { err.textContent = saveError(e); justBooked = null; }

@@ -40,8 +40,12 @@ export function londonToUtc(y: number, m: number, d: number, hh: number, mm: num
 }
 const pad = (n: number) => String(n).padStart(2, "0")
 const ymd = (l: { y: number; m: number; d: number }) => l.y + "-" + pad(l.m) + "-" + pad(l.d)
-/* The night (midday to midday, London) a moment belongs to, as YYYY-MM-DD. */
-export function currentNight(t = Date.now()) { return ymd(london(t - 12 * 3600e3)) }
+/* The night a moment belongs to, as YYYY-MM-DD, named by the evening it starts on (London time). It
+   turns over when the cheap window ends at 05:30: from Saturday 05:30 to Sunday 05:30 it is Saturday. */
+export function currentNight(t = Date.now()) {
+  const l = london(t)
+  return l.hh * 60 + l.mm < 5 * 60 + 30 ? ymd(london(t - 24 * 3600e3)) : ymd(l)
+}
 /* Next time HH:MM comes round in London after t. */
 export function nextOccurrence(hhmm: string, t: number) {
   const [hh, mm] = hhmm.split(":").map(Number), l = london(t)
