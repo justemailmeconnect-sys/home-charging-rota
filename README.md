@@ -11,6 +11,15 @@ It shows:
 - **Driveway** – a live map of who is parked where, when each car leaves, and who is blocked in.
 - **Coming up** – the nights after tonight, each with the same charger pictures. Tap a free charger to book that night. Two weeks show at first; "Show more nights" reaches about two months.
 
+## The sky
+
+The background is the real sky over Blackburn, worked out on each phone and repainted once a minute:
+
+- **Sun and moon** – the sun's height and position come from Blackburn's latitude and longitude, so sunrise and sunset match the published times all year (08:00 and 15:56 on 28 November, 04:40 and 21:45 at midsummer). The moon shows its real phase at night.
+- **Moments** – night, astronomical twilight (sun 18° to 12° below the horizon), nautical twilight (12° to 6°), blue hour (6° to 4°), civil twilight, sunrise or sunset, golden hour (up to 6° above), morning, midday and afternoon. Each has its own sky colours, set in `SKY` in the script. A line under the greeting names the moment and the next sunrise or sunset.
+- **Weather** – each phone reads the current Blackburn weather from Open-Meteo (free, no key) at most every 30 minutes and keeps the last reading for 3 hours: clear, mostly clear, sunny spells, overcast, fog, rain, thunderstorms or snow. Inside Claude the page cannot reach Open-Meteo, so it shows a clear sky there.
+- **After dark** – from blue hour to the first light of dawn, text on the sky turns light and the glass panels firm up so the dark text in them stays readable.
+
 ## Menu
 
 On wide screens the section menu is a sidebar on the left. On phones it opens from the Menu button at the top left.

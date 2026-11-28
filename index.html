@@ -36,12 +36,10 @@
   --glass:rgba(255,255,255,.36); --tile:rgba(255,255,255,.60); --solid:rgba(255,255,255,.86);
   --stroke:rgba(255,255,255,.62); --line:rgba(45,34,24,.16);
   --night:rgba(74,60,130,.24); --track:rgba(45,34,24,.11);
-  /* background: a soft sky that follows the clock on each phone. Each phase is a top glow, a left and a
-     right wash, a bottom wash and a base gradient. Night is the cheap-rate window, so it goes periwinkle. */
-  --morning-top:#fff3d6; --morning-l:#ffd0b5; --morning-r:#ffc2c8; --morning-low:#f6d7ef; --morning-a:#fff6ee; --morning-b:#fbe9ec;
-  --day-top:#fffaf0;     --day-l:#ffe2c4;     --day-r:#d4e6ff;     --day-low:#ffe9d6;     --day-a:#fffaf3;     --day-b:#f4efe9;
-  --evening-top:#ffd9a8; --evening-l:#ffb08f; --evening-r:#f59fb0; --evening-low:#c9a6e0; --evening-a:#ffe7d4; --evening-b:#f1d3e3;
-  --night-top:#fbe8c8;   --night-l:#a9a4dc;   --night-r:#c49bc9;   --night-low:#7f86c4;   --night-a:#c9c3e6;   --night-b:#9aa0d0;
+  /* background: the real sky over Blackburn. The sky colours for each height of the sun are in SKY in the
+     script; these are the fixed parts drawn on top of it. Text sitting straight on the sky uses --on-sky. */
+  --on-sky:#1f1c19; --on-sky-light:#f7f3ec;
+  --star:#ffffff; --moon-lit:#f4efe0; --moon-dark:rgba(201,210,234,.14); --moon-glow:rgba(255,247,224,.28);
   --emerald:#0f9d77; --good:#0a7458; --warn:#9a4a06; --crit:#b3261e;
   /* green for "done" marks: the booking tick and the end of the countdown bar */
   --fill-high:#34c759;
@@ -74,29 +72,33 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;
   font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
-/* the four skies sit behind the page; the current one is opaque and the others fade out */
-.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0}
-.sky.morning{--t:var(--morning-top);--l:var(--morning-l);--r:var(--morning-r);--lo:var(--morning-low);--a:var(--morning-a);--b:var(--morning-b)}
-.sky.day{--t:var(--day-top);--l:var(--day-l);--r:var(--day-r);--lo:var(--day-low);--a:var(--day-a);--b:var(--day-b)}
-.sky.evening{--t:var(--evening-top);--l:var(--evening-l);--r:var(--evening-r);--lo:var(--evening-low);--a:var(--evening-a);--b:var(--evening-b)}
-.sky.night{--t:var(--night-top);--l:var(--night-l);--r:var(--night-r);--lo:var(--night-low);--a:var(--night-a);--b:var(--night-b)}
-.sky{background:
-  radial-gradient(70% 50% at 50% 0%, var(--t) 0, transparent 70%),
-  radial-gradient(60% 45% at 0% 40%, var(--l) 0, transparent 70%),
-  radial-gradient(60% 45% at 100% 55%, var(--r) 0, transparent 70%),
-  radial-gradient(80% 50% at 50% 100%, var(--lo) 0, transparent 70%),
-  linear-gradient(180deg, var(--a), var(--b))}
-/* night: the glow is a small moon at the top right, and the panels firm up so text stays easy to read */
-.sky.night{background:
-  radial-gradient(40% 28% at 85% 6%, var(--t) 0, transparent 70%),
-  radial-gradient(60% 45% at 0% 35%, var(--l) 0, transparent 70%),
-  radial-gradient(60% 45% at 100% 60%, var(--r) 0, transparent 70%),
-  radial-gradient(90% 55% at 50% 100%, var(--lo) 0, transparent 70%),
-  linear-gradient(180deg, var(--a), var(--b))}
-:root[data-sky="morning"] .sky.morning,:root[data-sky="day"] .sky.day,
-:root[data-sky="evening"] .sky.evening,:root[data-sky="night"] .sky.night{opacity:1}
-:root[data-sky="night"]{--glass:rgba(255,255,255,.62);--tile:rgba(255,255,255,.78)}
-@media (prefers-reduced-motion:no-preference){:root.sky-ready .sky{transition:opacity 2.5s ease}}
+/* The sky behind the page: Blackburn's real sun, moon and weather, worked out on the phone (applySky).
+   Layers, back to front: sky colour, stars, sun halo, horizon glow, sun, moon, clouds, cloud veil, rain or snow, grain.
+   It repaints once a minute; nothing moves in between. */
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--bg)}
+.sky > *{position:absolute;pointer-events:none}
+.sky .base,.sky .stars,.sky .glow,.sky .veil,.sky .fall,.sky .grain{inset:0}
+.sky .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--star)}
+.sky .sun,.sky .halo,.sky .moon{transform:translate(-50%,-50%)}
+.sky .sun{width:min(26vw,150px);aspect-ratio:1;border-radius:50%}
+.sky .halo{width:min(150vw,900px);aspect-ratio:1;border-radius:50%}
+.sky .moon{width:min(17vw,96px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--moon-glow) 0,transparent 62%)}
+.sky .moon svg{width:100%;height:100%;display:block}
+.sky .moon .lit{fill:var(--moon-lit)} .sky .moon .dark{fill:var(--moon-dark)}
+.sky .clouds{inset:-10% -10% 0;filter:blur(12px)}
+.sky .clouds i{position:absolute;border-radius:50%}
+/* very fine grain: stops the big gradients banding into stripes, and gives the glass texture to blur */
+.sky .grain{mix-blend-mode:soft-light;opacity:.5;background-size:160px 160px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")}
+.sky-line{margin:-4px 0 0;font-size:13.5px;font-weight:600;color:var(--on-sky)}
+.hello h1{color:var(--on-sky)}
+/* a dark sky (blue hour to the first light of dawn): text on the sky turns light, and the panels firm up
+   so the dark text inside them stays easy to read */
+:root[data-sky="dark"]{--glass:rgba(255,255,255,.62);--tile:rgba(255,255,255,.78);--on-sky:var(--on-sky-light)}
+:root[data-sky="dark"] .postit.add{background:var(--postit);opacity:.9}
+:root[data-sky="dark"] .postit-bar .track{background:rgba(255,255,255,.22)}
+:root[data-sky="dark"] .postit-bar .thumb{background:rgba(255,255,255,.7)}
+@media (prefers-reduced-motion:no-preference){:root.sky-ready .hello h1,:root.sky-ready .sky-line{transition:color 1.2s ease}}
 main{max-width:1080px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,calc(env(safe-area-inset-bottom) + 16px)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:24px;line-height:1.15;font-weight:600}
@@ -402,8 +404,11 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 </style>
 </head>
 <body>
-<div class="sky morning" aria-hidden="true"></div><div class="sky day" aria-hidden="true"></div>
-<div class="sky evening" aria-hidden="true"></div><div class="sky night" aria-hidden="true"></div>
+<div class="sky" id="sky" aria-hidden="true">
+  <div class="base"></div><div class="stars"></div><div class="halo"></div><div class="glow"></div><div class="sun"></div>
+  <div class="moon"><svg viewBox="-50 -50 100 100" focusable="false"><circle class="dark" r="20"/><path class="lit"/></svg></div>
+  <div class="clouds"></div><div class="veil"></div><div class="fall"></div><div class="grain"></div>
+</div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <!-- Shared by every charger drawing (viewBox 0 0 200 310). Walnut on stone and carbon on black. -->
@@ -447,6 +452,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
     <div class="hello">
       <h1 id="greeting">Good evening</h1>
+      <p class="sky-line" id="sky-line" hidden></p>
       <div class="summary" id="summary"></div>
     </div>
     <div class="banner" id="banner" hidden></div>
@@ -1758,11 +1764,236 @@ function renderNudge(){
       h('button', {class:'btn primary', type:'button', text:(p.id === me ? 'Book me' : 'Book ' + p.name),
         onclick: () => openBook(null, night, free[0].id, {quick:true, who:p.id})}))));
 }
-/* Background phase from this phone's own clock: morning 5-11, day 11-17, evening 17-21, night 21-5. */
-function skyPhase(d){ const h = d.getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night'; }
+/* ---------- the sky: Blackburn's real sun, moon and weather ---------- */
+const HOME = {lat:53.748, lon:-2.482};   // Blackburn
+const RAD = Math.PI / 180;
+const julian = ms => ms / 86400000 + 2440587.5;
+/* Sun height above the horizon and compass bearing, in degrees, at an instant. Accurate to well under a degree. */
+function sunPosition(ms, lat = HOME.lat, lon = HOME.lon){
+  const d = julian(ms) - 2451545;
+  const g = (357.529 + 0.98560028 * d) * RAD, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, e = (23.439 - 0.00000036 * d) * RAD;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const H = (gmst * 15 + lon) * RAD - ra, la = lat * RAD;
+  const elev = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+  return {elevation: elev / RAD, azimuth: (az / RAD + 360) % 360};
+}
+/* Sunrise, sunset and solar noon (as ms) for the UK calendar day that contains `ms`. */
+const sunDays = new Map();
+function sunTimes(ms){
+  const p = ukParts(ms), key = p.year + '-' + p.month + '-' + p.day;
+  if (sunDays.has(key)) return sunDays.get(key);
+  const start = ukToMs(new Date(p.year, p.month - 1, p.day, 0, 0, 0));
+  let rise = null, set = null, noon = start, top = -90, prev = sunPosition(start).elevation;
+  for (let m = 1; m <= 1440; m++){
+    const t = start + m * 60000, el = sunPosition(t).elevation;
+    if (prev < -0.833 && el >= -0.833 && rise == null) rise = t;
+    if (prev >= -0.833 && el < -0.833) set = t;
+    if (el > top){ top = el; noon = t; }
+    prev = el;
+  }
+  const out = {rise, set, noon};
+  if (sunDays.size > 8) sunDays.clear();
+  sunDays.set(key, out);
+  return out;
+}
+/* Moon age as a share of its 29.5-day cycle (0 new, .5 full) and the share of its face that is lit. */
+function moonPhase(ms){
+  const age = (((julian(ms) - 2451550.1) / 29.530588853) % 1 + 1) % 1;
+  return {age, lit:(1 - Math.cos(2 * Math.PI * age)) / 2};
+}
+/* The name for this part of the day, from the sun's height. Twilight bands are the standard ones:
+   astronomical -18 to -12, nautical -12 to -6, civil -6 to sunrise. Blue hour is -6 to -4, golden hour up to +6. */
+function skyMoment(el, evening, ms, t){
+  if (el < -18) return 'Night';
+  if (el < -12) return 'Astronomical twilight';
+  if (el < -6) return 'Nautical twilight';
+  if (el < -4) return 'Blue hour';
+  if (el < -0.833) return 'Civil twilight';
+  if (el < 1.5) return evening ? 'Sunset' : 'Sunrise';
+  if (el < 6) return 'Golden hour';
+  if (Math.abs(ms - t.noon) < 45 * 60000) return 'Midday';
+  return evening ? 'Afternoon' : 'Morning';
+}
+/* Sky colours (top, middle, horizon) for each height of the sun. Mornings (m) run cooler and pinker,
+   evenings (ev) warmer and more orange; heights in between are blended. */
+const SKY = [
+  {e:-18, m:['#05081a','#0a1028','#121a36']},                                                // night
+  {e:-12, m:['#080e2a','#141d42','#2a2c54']},                                                // astronomical twilight
+  {e:-8,  m:['#0f1a45','#253368','#5a4f7c'], ev:['#0f1843','#2a3066','#68507a']},            // nautical twilight
+  {e:-5,  m:['#1b3373','#3a5698','#9a86a8'], ev:['#1a2f6e','#3d5094','#b07f92']},            // blue hour
+  {e:-2,  m:['#36559a','#a993b2','#f2b590'], ev:['#2f4a8f','#b48399','#f39c6c']},            // civil twilight
+  {e:0.5, m:['#4d6fae','#d9a8a6','#ffc993'], ev:['#46629f','#df9a88','#ffae6a']},            // sunrise, sunset
+  {e:4,   m:['#6a91c8','#e8c3a6','#fde0b0'], ev:['#6484bb','#ecb98e','#ffd08a']},            // golden hour
+  {e:10,  m:['#6596d0','#b5cfe6','#f1ead9']},
+  {e:22,  m:['#5590d0','#a3c6e8','#e3ecf1']},
+  {e:45,  m:['#4a86cc','#96bde6','#dbe8f1']}
+];
+const hexRgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const cssRgb = (c, a = 1) => 'rgba(' + c.map(v => Math.round(v)).join(',') + ',' + a + ')';
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const ramp = (v, a, b) => clamp01((v - a) / (b - a));
+function skyColours(el, evening){
+  const pal = k => (evening && k.ev ? k.ev : k.m).map(hexRgb);
+  if (el <= SKY[0].e) return pal(SKY[0]);
+  for (let i = 0; i < SKY.length - 1; i++){
+    const a = SKY[i], b = SKY[i + 1];
+    if (el < b.e){ const t = (el - a.e) / (b.e - a.e), A = pal(a), B = pal(b); return A.map((c, j) => mixRgb(c, B[j], t)); }
+  }
+  return pal(SKY[SKY.length - 1]);
+}
+function wcagLum(c){ const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }
+const contrastOf = (a, b) => { const x = wcagLum(a), y = wcagLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+/* Weather looks. cover hides stars, clouds is how many cloud banks show, grey and dim wash the sky out. */
+const WEATHER = {
+  clear:   {label:'Clear',        cover:0,   clouds:0, sun:1,   moon:1,   grey:0,   dim:0},
+  fair:    {label:'Mostly clear', cover:.15, clouds:2, sun:1,   moon:.9,  grey:.05, dim:0},
+  partly:  {label:'Sunny spells', cover:.4,  clouds:5, sun:.9,  moon:.7,  grey:.18, dim:0},
+  overcast:{label:'Overcast',     cover:.9,  clouds:8, sun:.12, moon:.08, grey:.72, dim:.08},
+  fog:     {label:'Fog',          cover:1,   clouds:8, sun:.05, moon:0,   grey:.88, dim:0,   fog:true},
+  rain:    {label:'Rain',         cover:1,   clouds:8, sun:0,   moon:0,   grey:.82, dim:.2,  fall:'rain'},
+  storm:   {label:'Thunderstorms',cover:1,   clouds:8, sun:0,   moon:0,   grey:.9,  dim:.38, fall:'rain'},
+  snow:    {label:'Snow',         cover:1,   clouds:8, sun:.05, moon:0,   grey:.8,  dim:.04, fall:'snow'}
+};
+/* Open-Meteo's WMO weather code to one of the looks above. */
+function weatherKind(code){
+  if (!Number.isFinite(code)) return null;
+  if (code === 0) return 'clear';
+  if (code === 1) return 'fair';
+  if (code === 2) return 'partly';
+  if (code === 3) return 'overcast';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  if (code >= 51 && code <= 82) return 'rain';
+  return 'partly';
+}
+/* Everything about the sky at an instant, as plain numbers and colours. */
+function skyScene(ms, kind){
+  const W = WEATHER[kind] || WEATHER.clear;
+  const el = sunPosition(ms).elevation, t = sunTimes(ms), evening = ms > t.noon;
+  const daylight = ramp(el, -8, 10);
+  const greyOf = c => { const l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; return [l * .98, l * .99, l * 1.02]; };
+  const cols = skyColours(el, evening).map(c => mixRgb(mixRgb(c, greyOf(c), W.grey), [0, 0, 0], W.dim * (.5 + .5 * daylight)));
+  const across = (t.rise != null && t.set != null) ? (ms - t.rise) / (t.set - t.rise) : .5;   // 0 at sunrise, 1 at sunset
+  const sunX = 10 + 80 * Math.min(1.08, Math.max(-.08, across)), sunY = 86 - Math.min(62, Math.max(-6, el)) / 62 * 78;
+  // the moon crosses the night sky to the right of the greeting, from sunset to the next sunrise
+  let n0, n1;
+  if (t.rise != null && ms < t.rise){ n0 = sunTimes(ms - 86400000).set; n1 = t.rise; } else { n0 = t.set; n1 = sunTimes(ms + 86400000).rise; }
+  const nf = (n0 != null && n1 != null) ? clamp01((ms - n0) / (n1 - n0)) : .5;
+  const upper = mixRgb(cols[0], cols[1], .35);   // where the greeting sits
+  const dark = contrastOf(upper, hexRgb('#f7f3ec')) > contrastOf(upper, hexRgb('#1f1c19'));
+  return {W, kind: W === WEATHER[kind] ? kind : 'clear', el, t, evening, daylight, cols, sunX, sunY,
+    moonX: 74 + 16 * nf, moonY: 16 - Math.sin(Math.PI * nf) * 5, moon: moonPhase(ms), dark, moment: skyMoment(el, evening, ms, t)};
+}
+/* The lit part of the moon as an SVG path on a disc of radius r: waxing lights the right side, waning the left. */
+function moonPath(age, r = 20){
+  const rx = (Math.abs(Math.cos(2 * Math.PI * age)) * r).toFixed(2);
+  if (age < .5) return 'M0,' + -r + 'A' + r + ',' + r + ' 0 0 1 0,' + r + 'A' + rx + ',' + r + ' 0 0 ' + (age < .25 ? 0 : 1) + ' 0,' + -r + 'Z';
+  return 'M0,' + -r + 'A' + r + ',' + r + ' 0 0 0 0,' + r + 'A' + rx + ',' + r + ' 0 0 ' + (age > .75 ? 1 : 0) + ' 0,' + -r + 'Z';
+}
+const CLOUDS = [
+  {x:6,y:12,w:50,h:13},{x:54,y:6,w:44,h:11},{x:66,y:30,w:52,h:14},{x:-8,y:36,w:46,h:12},
+  {x:28,y:22,w:40,h:10},{x:30,y:50,w:60,h:15},{x:62,y:62,w:50,h:13},{x:0,y:72,w:56,h:14}
+];
+function seeded(seed){ return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+const svgData = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
+function fallTexture(kind){
+  const r = seeded(kind === 'snow' ? 11 : 7); let marks = '';
+  for (let i = 0; i < (kind === 'snow' ? 46 : 70); i++){
+    const x = r() * 220, y = r() * 220;
+    if (kind === 'snow') marks += "<circle cx='" + x.toFixed(1) + "' cy='" + y.toFixed(1) + "' r='" + (1 + r() * 1.6).toFixed(2) + "' fill='white' fill-opacity='" + (.55 + r() * .4).toFixed(2) + "'/>";
+    else { const l = 9 + r() * 14; marks += "<line x1='" + x.toFixed(1) + "' y1='" + y.toFixed(1) + "' x2='" + (x - l * .22).toFixed(1) + "' y2='" + (y + l).toFixed(1) + "' stroke='white' stroke-opacity='" + (.25 + r() * .45).toFixed(2) + "' stroke-linecap='round'/>"; }
+  }
+  return svgData("<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'>" + marks + '</svg>');
+}
+let skyEls = null;
+function skyParts(){
+  if (skyEls) return skyEls;
+  const sky = $('sky'), q = s => sky.querySelector(s);
+  skyEls = {base:q('.base'), stars:q('.stars'), halo:q('.halo'), glow:q('.glow'), sun:q('.sun'), moon:q('.moon'), lit:q('.moon .lit'),
+    clouds:q('.clouds'), veil:q('.veil'), fall:q('.fall'), cloudEls:[], fallKind:null};
+  const r = seeded(3);
+  for (let i = 0; i < 70; i++){
+    const z = r(), s = document.createElement('i');
+    s.style.cssText = 'left:' + (r() * 100).toFixed(2) + '%;top:' + (r() * 68).toFixed(2) + '%;opacity:' + (.35 + z * .65).toFixed(2) + ';transform:scale(' + (.5 + z).toFixed(2) + ')';
+    skyEls.stars.append(s);
+  }
+  CLOUDS.forEach(c => { const n = document.createElement('i'); n.style.cssText = 'left:' + c.x + '%;top:' + c.y + '%;width:' + c.w + '%;height:' + c.h + '%'; skyEls.clouds.append(n); skyEls.cloudEls.push(n); });
+  return skyEls;
+}
+function paintSky(sc){
+  const s = skyParts(), {W, el, evening, daylight, cols} = sc;
+  s.base.style.background = 'linear-gradient(180deg,' + cssRgb(cols[0]) + ' 0%,' + cssRgb(cols[1]) + ' 58%,' + cssRgb(cols[2]) + ' 100%)';
+  const g = Math.max(0, 1 - Math.abs(el - 1) / 9) * (1 - W.cover * .75), gc = evening ? '255,150,96' : '255,178,140';
+  s.glow.style.background = 'radial-gradient(70% 38% at ' + sc.sunX + '% 100%, rgba(' + gc + ',' + (.7 * g).toFixed(3) + ') 0, rgba(' + gc + ',0) 70%)';
+  const core = mixRgb(hexRgb('#fffaf0'), hexRgb(evening ? '#ffb46e' : '#ffc89a'), 1 - ramp(el, 2, 22));
+  s.sun.style.left = s.halo.style.left = sc.sunX + '%';
+  s.sun.style.top = s.halo.style.top = sc.sunY + '%';
+  s.sun.style.background = 'radial-gradient(circle, rgba(255,255,250,1) 0 16%,' + cssRgb(core, .95) + ' 24%,' + cssRgb(core, .35) + ' 40%,' + cssRgb(core, 0) + ' 70%)';
+  s.sun.style.opacity = (ramp(el, -2.5, 1.5) * W.sun).toFixed(3);
+  s.halo.style.background = 'radial-gradient(circle,' + cssRgb(core, .9) + ' 0,' + cssRgb(core, .25) + ' 30%,' + cssRgb(core, 0) + ' 62%)';
+  s.halo.style.opacity = (ramp(el, -3, 2) * (W.sun > .5 ? .55 : W.cover > .95 ? .05 : .32)).toFixed(3);
+  s.moon.style.left = sc.moonX + '%'; s.moon.style.top = sc.moonY + '%';
+  s.moon.style.opacity = ((1 - ramp(el, -9, -3)) * W.moon).toFixed(3);
+  s.lit.setAttribute('d', moonPath(sc.moon.age));
+  s.stars.style.opacity = ((1 - ramp(el, -14, -6)) * (1 - W.cover)).toFixed(3);
+  // clouds: white at noon, lit warm at the ends of the day, slate at night
+  let cc = mixRgb(hexRgb('#3b4462'), [255, 255, 255], daylight);
+  cc = mixRgb(cc, cols[2], .35 * (1 - ramp(Math.abs(el), 4, 14)) * daylight);
+  if (W.grey > .5) cc = mixRgb(cc, mixRgb(hexRgb('#5b6170'), hexRgb('#e6e8ec'), daylight), .55);
+  if (W.dim > .1) cc = mixRgb(cc, [90, 98, 112], .35 * daylight);
+  s.cloudEls.forEach((n, i) => {
+    n.style.opacity = i < W.clouds ? (W.cover > .5 ? .9 : .7) : 0;
+    n.style.background = 'radial-gradient(closest-side,' + cssRgb(cc, .95) + ' 0,' + cssRgb(cc, .6) + ' 45%,' + cssRgb(cc, 0) + ' 100%)';
+  });
+  s.veil.style.background = W.fog ? 'linear-gradient(180deg,' + cssRgb(cc, .5) + ' 0%,' + cssRgb(cc, .85) + ' 100%)'
+    : W.cover > .5 ? 'linear-gradient(180deg,' + cssRgb(cc, .55) + ' 0%,' + cssRgb(cc, .25) + ' 55%,' + cssRgb(cc, 0) + ' 100%)' : 'none';
+  if (s.fallKind !== (W.fall || null)){
+    s.fallKind = W.fall || null;
+    s.fall.style.background = s.fallKind ? fallTexture(s.fallKind) + ' 0 0 / 220px 220px' : 'none';
+  }
+  s.fall.style.opacity = W.fall ? (.35 + .35 * daylight).toFixed(2) : 0;
+}
+/* Weather for Blackburn from Open-Meteo (free, no key), fetched by this phone at most every 30 minutes.
+   Inside Claude the page cannot reach it, so the sky shows clear weather there. */
+const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + HOME.lat + '&longitude=' + HOME.lon + '&current=weather_code&timezone=Europe%2FLondon';
+const WEATHER_KEY = 'rota-weather';
+let weatherNow = null, weatherAsk = 0;
+try { const w = JSON.parse(localStorage.getItem(WEATHER_KEY) || 'null'); if (w && WEATHER[w.kind] && Number.isFinite(w.at)) weatherNow = w; } catch (e) {}
+async function loadWeather(){
+  if (Date.now() - weatherAsk < 30 * 60000 || (weatherNow && Date.now() - weatherNow.at < 30 * 60000)) return;
+  weatherAsk = Date.now();
+  try {
+    const r = await fetch(WEATHER_URL, {cache:'no-store'});
+    if (!r.ok) return;
+    const j = await r.json(), kind = weatherKind(j && j.current ? Number(j.current.weather_code) : NaN);
+    if (!kind) return;
+    weatherNow = {kind, at: Date.now()};
+    try { localStorage.setItem(WEATHER_KEY, JSON.stringify(weatherNow)); } catch (e) {}
+    applySky();
+  } catch (e) { /* offline, or not allowed here: keep the last reading */ }
+}
+const ukClock = ms => { const p = ukParts(ms); return pad(p.hour) + ':' + pad(p.minute); };
 function applySky(){
-  const phase = skyPhase(ukNow()), root = document.documentElement;
-  if (root.dataset.sky !== phase) root.dataset.sky = phase;
+  const now = Date.now();
+  const kind = weatherNow && now - weatherNow.at < 3 * 3600e3 ? weatherNow.kind : 'clear';   // a reading over 3 hours old is ignored
+  const sc = skyScene(now, kind), root = document.documentElement;
+  paintSky(sc);
+  const ink = sc.dark ? 'dark' : 'light';
+  if (root.dataset.sky !== ink) root.dataset.sky = ink;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', '#' + sc.cols[0].map(v => pad(Math.round(v).toString(16))).join(''));
+  const t = sc.t, next = t.rise != null && now < t.rise ? 'sunrise ' + ukClock(t.rise)
+    : t.set != null && now < t.set ? 'sunset ' + ukClock(t.set) : 'sunrise ' + ukClock(sunTimes(now + 86400000).rise);
+  const parts = [sc.moment];
+  if (weatherNow && sc.kind !== 'clear') parts.push(WEATHER[sc.kind].label.toLowerCase());
+  parts.push(next);
+  $('sky-line').textContent = parts.join(' · ');
+  $('sky-line').hidden = false;
 }
 function render(){
   applyDriveReset();
@@ -2624,10 +2855,10 @@ function setupApp(){
 }
 const claudeUse = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
 async function init(){
-  applySky();
+  applySky(); loadWeather();
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('sky-ready')));   // fade only after the first paint
-  setInterval(applySky, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) applySky(); });
+  setInterval(() => { if (!document.hidden){ applySky(); loadWeather(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden){ applySky(); loadWeather(); } });
   wire(); render();
   banner('Loading the shared rota…');
   let user = null;
