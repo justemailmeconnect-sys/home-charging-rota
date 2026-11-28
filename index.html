@@ -75,7 +75,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
   font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
 /* The sky behind the page: Blackburn's real sun, moon and weather, worked out on the phone (applySky).
    Layers, back to front: sky colour, stars, sun halo, horizon glow, sun, moon, clouds, cloud veil, rain or snow, grain.
-   It repaints once a minute; nothing moves in between. */
+   It repaints once a minute; in between only the weather moves (weatherFx: falling rain or snow, drifting fog, lightning). */
 .sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--bg)}
 .sky > *{position:absolute;pointer-events:none}
 .sky .base,.sky .stars,.sky .glow,.sky .veil,.sky .grain,.sky .fx-fall,.sky .fx-fog,.sky .fx-flash{inset:0}
