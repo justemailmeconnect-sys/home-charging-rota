@@ -155,6 +155,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .car-art .glass{fill:var(--car-glass)}
 .car-art .roof{fill:var(--paint);stroke:var(--edge);stroke-width:.35}
 .car-art .roof.contrast{fill:var(--car-roof)}
+.car-art .mirror{fill:var(--car-roof)}
 .car-art .light{fill:var(--car-light);stroke:rgba(0,0,0,.3);stroke-width:.3}
 .car-art .tail{stroke:var(--car-tail);stroke-width:.7;stroke-linecap:round;fill:none}
 .car-art .line{stroke:var(--edge);stroke-width:.5;fill:none}
@@ -1132,13 +1133,20 @@ function renderNights(){
 /* Each car seen from above, nose towards the garage, drawn to its real length and width (decimetres).
    body: half-widths down the car from the nose. cabin: [start, end, front half-width, rear half-width]. */
 const CAR_SHAPES = {
-  mini:    {L:39,   body:[[0,6],[1.2,7.8],[4,8.6],[9,8.9],[14,8.7],[25,8.7],[31,8.9],[36,8.4],[38.2,7.2],[39,5.6]], cabin:[13,32,7.2,7.0], roof:'contrast', lights:'round'},
-  model3:  {L:47,   body:[[0,5],[1.4,7.4],[4.5,8.8],[9.5,9.3],[16,9.1],[28,9.2],[36,9.3],[42,8.8],[45.6,7.2],[47,5]], cabin:[14,40,7.6,6.6], roof:'glass', lights:'slim'},
-  enyaq:   {L:46.5, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[25,9.4],[39,9.4],[44,9.1],[45.8,8.5],[46.5,7]], cabin:[11.5,41.5,7.9,7.9], roof:'rails', lights:'slim'},
-  /* Enyaq Coupé: same front, a full glass roof sloping down to a fastback that narrows at the rear. */
-  'enyaq-coupe': {L:46.7, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[24,9.4],[36,9.3],[42,8.9],[45.6,8],[46.7,6.4]], cabin:[11.5,42.5,7.9,6.2], roof:'glass', lights:'slim', fastback:true},
-  cayenne: {L:49.3, body:[[0,6],[1.6,8.4],[5,9.6],[9.5,10],[16,9.5],[31,9.6],[38,10],[45,9.4],[48.2,7.9],[49.3,6]], cabin:[13,41.5,7.9,6.9], roof:'body', lights:'quad'},
-  taycan:  {L:49.6, body:[[0,4.6],[1.4,7],[4.5,9.2],[9,10],[14,9],[25,8.8],[35,10],[42.5,9.7],[47.5,7.6],[49.6,5]], cabin:[15,38,6.6,5.6], roof:'glass', lights:'quad'}
+  /* L: length in decimetres. body: half-widths down the car from the nose. cabin: [start, end, front half-width,
+     rear half-width]. Each car also names its own headlights, tail lights, roof and body details. */
+  model3:  {L:47, body:[[0,5.4],[1.2,7.6],[4.2,8.9],[9.5,9.35],[16,9.15],[28,9.2],[36,9.35],[42,8.9],[45.6,7.4],[47,5.4]],
+            cabin:[14.5,40.5,7.5,6.4], roof:'glass', head:'swept', tail:'corners'},
+  enyaq:   {L:46.5, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[25,9.4],[39,9.4],[44,9.1],[45.8,8.5],[46.5,7]],
+            cabin:[11.5,41.5,7.9,7.9], roof:'rails', head:'angular', grille:true, crease:true, tail:'cshape'},
+  'enyaq-coupe': {L:46.7, body:[[0,7],[1,8.4],[3.2,9.1],[9,9.4],[24,9.4],[36,9.3],[42,8.9],[45.6,8],[46.7,6.4]],
+            cabin:[11.5,42.5,7.9,6.0], roof:'glass', fastback:true, head:'angular', grille:true, crease:true, tail:'cshape'},
+  mini:    {L:39, body:[[0,6.2],[1.2,7.9],[4,8.7],[9,8.95],[14,8.75],[25,8.75],[31,8.95],[36,8.5],[38.2,7.4],[39,6]],
+            cabin:[13,32.5,7.4,7.2], roof:'contrast', head:'round', tail:'square', mirrorsContrast:true},
+  cayenne: {L:49.3, body:[[0,6],[1.6,8.4],[5,9.6],[9.5,10],[16,9.5],[31,9.6],[38,10],[45,9.4],[48.2,7.9],[49.3,6]],
+            cabin:[13,41.5,7.9,6.9], roof:'pano', head:'quad', wings:true, tail:'bar'},
+  taycan:  {L:49.6, body:[[0,4.8],[1.4,7.2],[4.5,9.3],[9,10],[14,9],[24,8.6],[35,10],[42.5,9.8],[47.5,7.7],[49.6,5.2]],
+            cabin:[15,38,6.4,5.3], roof:'glass', head:'quad', wings:true, hips:true, tail:'bar'}
 };
 /* A smooth closed outline through mirrored half-width points (Catmull-Rom curves as Beziers). */
 function carOutline(pts, cx){
@@ -1152,43 +1160,72 @@ function carOutline(pts, cx){
   return d + 'Z';
 }
 let carClip = 0;
-/* p: the person whose car it is, or null for a free space (a dashed outline). */
+/* A car seen from above, nose towards the garage, in its real colour. p: the person whose car it is, or null for
+   a free space (a dashed outline). */
 function carArt(p){
   const NS = 'http://www.w3.org/2000/svg';
-  const el = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
+  const el = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, String(at[k])); e.append(...kids); return e; };
   const c = CAR_SHAPES[(p && p.model) || 'model3'], W = 22, cx = W / 2, scale = 34 / W;
-  const dark = p && p.paint === BLACK;
-  const svg = el('svg', {viewBox:'0 -1 ' + W + ' ' + (c.L + 2), width: String(W * scale), height: String((c.L + 2) * scale), class:'car-art',
+  const dark = p && p.paint === BLACK, n = ++carClip;
+  const half = y => { const b = c.body; for (let i = 1; i < b.length; i++) if (y <= b[i][0]){ const [y0, w0] = b[i - 1], [y1, w1] = b[i]; return w0 + (w1 - w0) * (y - y0) / (y1 - y0); } return b[b.length - 1][1]; };
+  const svg = el('svg', {viewBox:'0 -1 ' + W + ' ' + (c.L + 2), width: W * scale, height: (c.L + 2) * scale, class:'car-art',
     style:'--paint:' + (p ? p.paint : 'transparent') + ';--edge:' + (dark ? 'rgba(255,255,255,.38)' : 'rgba(0,0,0,.32)') +
       (dark ? ';--car-glass:rgba(98,110,134,.9)' : ''), 'aria-hidden':'true'});   /* lighter glass so windows show on a black car */
-  const [y0, y1, wf, wr] = c.cabin, mw = c.body[3][1];
-  svg.append(el('ellipse', {cx: String(cx - mw - .4), cy: String(y0 + 3), rx:'1.4', ry:'.9', class:'body'}),
-             el('ellipse', {cx: String(cx + mw + .4), cy: String(y0 + 3), rx:'1.4', ry:'.9', class:'body'}),
-             el('path', {d: carOutline(c.body, cx), class:'body'}));
-  if (!p){ svg.querySelectorAll('ellipse').forEach(e => e.remove()); return svg; }
+  const bodyPath = carOutline(c.body, cx), [y0, y1, wf, wr] = c.cabin;
+  const mirror = side => el('ellipse', {cx: cx + side * (half(y0 + 3) + .5), cy: y0 + 3, rx:1.5, ry:.95, class:'body' + (c.mirrorsContrast ? ' mirror' : '')});
+  if (!p){ svg.append(el('path', {d: bodyPath, class:'body'})); return svg; }
+  /* paint with a soft sheen across the width, so the car looks rounded */
+  svg.append(el('defs', {},
+    el('clipPath', {id:'carbody' + n}, el('path', {d: bodyPath})),
+    el('linearGradient', {id:'carsheen' + n, x1:0, y1:0, x2:1, y2:0},
+      el('stop', {offset:0, 'stop-color':'#000', 'stop-opacity':.28}), el('stop', {offset:.35, 'stop-color':'#fff', 'stop-opacity':dark ? .14 : .1}),
+      el('stop', {offset:.5, 'stop-color':'#fff', 'stop-opacity':dark ? .2 : .16}), el('stop', {offset:.65, 'stop-color':'#fff', 'stop-opacity':dark ? .14 : .1}),
+      el('stop', {offset:1, 'stop-color':'#000', 'stop-opacity':.28}))),
+    mirror(-1), mirror(1), el('path', {d: bodyPath, class:'body'}),
+    el('rect', {x:0, y:0, width:W, height:c.L, fill:'url(#carsheen' + n + ')', 'clip-path':'url(#carbody' + n + ')'}));
+  const line = (d, w) => svg.append(el('path', {d, class:'line', 'stroke-width': w || .45}));
+  /* bonnet and body details */
+  if (c.crease){ line('M' + (cx - 2.6) + ' 2.2 Q' + (cx - 3.2) + ' ' + (y0 * .55) + ' ' + (cx - 3.6) + ' ' + (y0 - .6)); line('M' + (cx + 2.6) + ' 2.2 Q' + (cx + 3.2) + ' ' + (y0 * .55) + ' ' + (cx + 3.6) + ' ' + (y0 - .6)); }
+  if (c.wings){   /* Porsche front wings standing proud of the bonnet */
+    const wl = half(8); line('M' + (cx - wl + 2.4) + ' 2.4 Q' + (cx - wl + 1.2) + ' 8 ' + (cx - wl + 2.6) + ' ' + (y0 + .4), .55);
+    line('M' + (cx + wl - 2.4) + ' 2.4 Q' + (cx + wl - 1.2) + ' 8 ' + (cx + wl - 2.6) + ' ' + (y0 + .4), .55);
+  }
+  if (c.hips){ const hw = half(36); line('M' + (cx - hw + 2.4) + ' ' + (y1 - 2) + ' Q' + (cx - hw + 1.2) + ' 37 ' + (cx - hw + 2.2) + ' ' + (c.L - 4), .55);
+                line('M' + (cx + hw - 2.4) + ' ' + (y1 - 2) + ' Q' + (cx + hw - 1.2) + ' 37 ' + (cx + hw - 2.2) + ' ' + (c.L - 4), .55); }
+  /* cabin: roof, windscreen and rear screen */
   const cabin = carOutline([[y0, wf * .78], [y0 + 2.5, wf], [(y0 + y1) / 2, (wf + wr) / 2 + .2], [y1 - 2.5, wr], [y1, wr * .8]], cx);
+  const clipId = 'carclip' + n;
+  svg.append(el('defs', {}, el('clipPath', {id: clipId}, el('path', {d: cabin}))));
   if (c.roof === 'glass'){
-    svg.append(el('path', {d: cabin, class:'glass'}));
-    /* a fastback shows a long sloping rear screen: a lighter band across the back of the glass */
-    if (c.fastback) svg.append(el('path', {d:'M' + (cx - wr + .6) + ' ' + (y1 - 7) + ' Q' + cx + ' ' + (y1 - 8.4) + ' ' + (cx + wr - .6) + ' ' + (y1 - 7), fill:'none', stroke:'rgba(255,255,255,.28)', 'stroke-width':'.6'}),
-                                  el('path', {d:'M' + (cx - wr * .8) + ' ' + (y1 + 1.2) + ' L' + (cx + wr * .8) + ' ' + (y1 + 1.2), stroke:'var(--edge)', 'stroke-width':'.5', fill:'none'}));
+    svg.append(el('path', {d: cabin, class:'glass'}),
+      el('path', {d:'M' + (cx - wf + 1.4) + ' ' + (y0 + 3.2) + ' Q' + cx + ' ' + (y0 + 1.6) + ' ' + (cx + wf - 1.4) + ' ' + (y0 + 3.2), fill:'none', stroke:'rgba(255,255,255,.3)', 'stroke-width':.5}));
+    if (c.fastback) svg.append(el('path', {d:'M' + (cx - wr + .6) + ' ' + (y1 - 7) + ' Q' + cx + ' ' + (y1 - 8.4) + ' ' + (cx + wr - .6) + ' ' + (y1 - 7), fill:'none', stroke:'rgba(255,255,255,.28)', 'stroke-width':.6}));
+  } else {
+    svg.append(el('path', {d: cabin, class:'roof' + (c.roof === 'contrast' ? ' contrast' : '')}),
+      el('g', {'clip-path':'url(#' + clipId + ')'},
+        el('rect', {x:0, y:y0, width:W, height:5.2, class:'glass'}), el('rect', {x:0, y:y1 - 3.6, width:W, height:3.6, class:'glass'}),
+        c.roof === 'pano' ? el('rect', {x: cx - wf + 2.2, y: y0 + 7, width: (wf - 2.2) * 2, height: (y1 - y0) * .45, rx:1.6, class:'glass'}) : ''));
+    if (c.roof === 'rails'){ line('M' + (cx - wf + 1.3) + ' ' + (y0 + 6.5) + ' L' + (cx - wr + 1.3) + ' ' + (y1 - 4.5), .5); line('M' + (cx + wf - 1.3) + ' ' + (y0 + 6.5) + ' L' + (cx + wr - 1.3) + ' ' + (y1 - 4.5), .5); }
   }
-  else {
-    const id = 'carclip' + (++carClip);
-    svg.append(el('defs', {}, el('clipPath', {id}, el('path', {d: cabin}))),
-      el('path', {d: cabin, class:'roof' + (c.roof === 'contrast' ? ' contrast' : '')}),
-      el('g', {'clip-path':'url(#' + id + ')'}, el('rect', {x:'0', y: String(y0), width: String(W), height:'5.2', class:'glass'}),
-                                               el('rect', {x:'0', y: String(y1 - 3.6), width: String(W), height:'3.6', class:'glass'})));
-    if (c.roof === 'rails') svg.append(el('line', {x1: String(cx - wf + 1.3), y1: String(y0 + 6.5), x2: String(cx - wr + 1.3), y2: String(y1 - 4.5), class:'line'}),
-                                       el('line', {x1: String(cx + wf - 1.3), y1: String(y0 + 6.5), x2: String(cx + wr - 1.3), y2: String(y1 - 4.5), class:'line'}));
+  /* headlights */
+  const hw = half(3);
+  if (c.head === 'round') svg.append(el('circle', {cx: cx - hw + 2.3, cy:2.5, r:1.6, class:'light'}), el('circle', {cx: cx + hw - 2.3, cy:2.5, r:1.6, class:'light'}));
+  if (c.head === 'swept') [-1, 1].forEach(sd => svg.append(el('path', {d:'M' + (cx + sd * (hw - .6)) + ' 3.6 Q' + (cx + sd * (hw - 2.2)) + ' 2 ' + (cx + sd * (hw - 4.4)) + ' 1.4', class:'tail', style:'stroke:var(--car-light);stroke-width:1'})));
+  if (c.head === 'angular'){
+    [-1, 1].forEach(sd => svg.append(el('path', {d:'M' + (cx + sd * (hw - .5)) + ' 3.2 L' + (cx + sd * (hw - 2.4)) + ' 2.3 L' + (cx + sd * (hw - 4.2)) + ' 2.2', class:'tail', style:'stroke:var(--car-light);stroke-width:1;stroke-linejoin:round'})));
+    if (c.grille) svg.append(el('path', {d:'M' + (cx - hw + 4.4) + ' 1.9 L' + (cx + hw - 4.4) + ' 1.9', class:'tail', style:'stroke:var(--car-light);stroke-width:.45;opacity:.8'}));   // the lit grille bar
   }
-  const wl = c.body[2][1];
-  if (c.lights === 'round') svg.append(el('circle', {cx: String(cx - wl + 2.2), cy:'2.4', r:'1.5', class:'light'}), el('circle', {cx: String(cx + wl - 2.2), cy:'2.4', r:'1.5', class:'light'}));
-  if (c.lights === 'slim') svg.append(el('path', {d:'M' + (cx - wl + .8) + ' 3 L' + (cx - wl + 4) + ' 1.8', class:'tail', style:'stroke:var(--car-light);stroke-width:.9'}),
-                                      el('path', {d:'M' + (cx + wl - .8) + ' 3 L' + (cx + wl - 4) + ' 1.8', class:'tail', style:'stroke:var(--car-light);stroke-width:.9'}));
-  if (c.lights === 'quad') svg.append(el('ellipse', {cx: String(cx - wl + 2.4), cy:'3.1', rx:'1.6', ry:'1.1', class:'light'}), el('ellipse', {cx: String(cx + wl - 2.4), cy:'3.1', rx:'1.6', ry:'1.1', class:'light'}));
-  const tw = c.body[c.body.length - 2][1];
-  svg.append(el('path', {d:'M' + (cx - tw + 1.4) + ' ' + (c.L - 1.6) + ' L' + (cx + tw - 1.4) + ' ' + (c.L - 1.6), class:'tail'}));
+  if (c.head === 'quad') [-1, 1].forEach(sd => {
+    const x = cx + sd * (hw - 2.5);
+    svg.append(el('ellipse', {cx:x, cy:3.1, rx:1.7, ry:1.2, class:'light', style:'fill:rgba(255,248,232,.25)'}));
+    [[-.6,-.45],[.6,-.45],[-.6,.45],[.6,.45]].forEach(([dx, dy]) => svg.append(el('circle', {cx: x + dx, cy: 3.1 + dy, r:.32, fill:'var(--car-light)'})));   // Porsche four-point lights
+  });
+  /* tail lights */
+  const tw = half(c.L - 1.6), ty = c.L - 1.5;
+  if (c.tail === 'bar') svg.append(el('path', {d:'M' + (cx - tw + 1.2) + ' ' + ty + ' L' + (cx + tw - 1.2) + ' ' + ty, class:'tail', 'stroke-width':.8}));
+  if (c.tail === 'corners') [-1, 1].forEach(sd => svg.append(el('path', {d:'M' + (cx + sd * (tw - .6)) + ' ' + (ty - .9) + ' L' + (cx + sd * (tw - 3.2)) + ' ' + (ty + .1), class:'tail', 'stroke-width':.9})));
+  if (c.tail === 'cshape') [-1, 1].forEach(sd => svg.append(el('path', {d:'M' + (cx + sd * (tw - 3.4)) + ' ' + (ty + .2) + ' L' + (cx + sd * (tw - .7)) + ' ' + (ty + .2) + ' L' + (cx + sd * (tw - .5)) + ' ' + (ty - 1.6), class:'tail', 'stroke-width':.8, style:'stroke-linejoin:round'})));
+  if (c.tail === 'square') [-1, 1].forEach(sd => svg.append(el('rect', {x: cx + sd * (tw - 1.7) - 1.1, y: ty - 1.6, width:2.2, height:1.9, rx:.4, fill:'var(--car-tail)'})));
   return svg;
 }
 function renderDrive(){
