@@ -337,12 +337,13 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="glass nudge" id="nudge" role="status" hidden></div>
     <div class="glass nudge" id="parkme" role="status" hidden></div>
     <div class="glass nudge" id="moved" role="status" hidden></div>
+    <div class="glass nudge" id="socby" role="status" hidden></div>
   </header>
 
   <section class="glass" id="sec-notes" aria-labelledby="h-notes">
     <div class="sec-head">
       <h2 id="h-notes">Notes</h2>
-      <span class="muted small">Everyone sees these</span>
+      <span class="muted small">Everyone sees these for 16 hours</span>
     </div>
     <form class="note-form" id="note-form">
       <label class="sr" for="note-text">Write a note for everyone</label>
@@ -728,7 +729,7 @@ let members = {};      // viewer id -> person id, from members/{viewer id}: who 
 let me = null;         // the person this viewer picked, or null before they pick
 let membersLoaded = false, welcomed = false, mePick = null;
 let noteDocs = {};     // viewer id -> {noteId: {text, person, at}} from notes/{viewer id}; only they and the owner write it
-const NOTE_KEEP = 20, NOTE_DAYS = 14, NOTE_SHOW = 10;
+const NOTE_KEEP = 20, NOTE_HOURS = 16, NOTE_SHOW = 10;   // a note disappears 16 hours after it is written
 let socFor = null;
 let socRequired = false;   // the on-open charge update cannot be dismissed
 
@@ -1160,8 +1161,25 @@ function renderParkMe(){
     h('div', {class:'btns'}, h('button', {class:'btn primary', type:'button', text:'I\'m in the charging space',
       onclick: async ev => { ev.currentTarget.disabled = true; try { note(await autoPark(me, d.id) || 'Done.'); } catch (e) { note(saveError(e)); } }})));
 }
+/* Someone else changed your battery level since you last looked: say who, and from what to what. */
+function renderSocBy(){
+  const box = $('socby'); box.replaceChildren(); box.hidden = true;
+  const c = me && cars[me];
+  if (!c || !canWrite || !c.by || c.by === me || c.seen || !person(c.by)) return;
+  const who = person(c.by).name;
+  box.hidden = false;
+  box.append(h('h2', {text: who + ' changed your battery level'}),
+    h('p', {text: who + ' set it to ' + Math.round(c.soc) + '%' + (typeof c.prev === 'number' ? ' (it was ' + c.prev + '%)' : '') +
+      (c.updatedAt ? ', ' + ago(c.updatedAt) : '') + '. If that is wrong, correct it.'}),
+    h('div', {class:'btns'},
+      h('button', {class:'btn', type:'button', text:'Correct it', onclick: () => openSoc(me)}),
+      h('button', {class:'btn primary', type:'button', text:'That is right', onclick: async ev => {
+        ev.currentTarget.disabled = true;
+        try { await db.doc('cars/' + me).update({seen: true}); } catch (e) { note(saveError(e)); ev.currentTarget.disabled = false; }
+      }})));
+}
 function renderNudge(){
-  renderParkMe(); renderMoved();
+  renderParkMe(); renderMoved(); renderSocBy();
   const box = $('nudge'), night = currentNight(), n = nowOff();
   const showing = canWrite && myId && n >= off(NUDGE_FROM) && n < off(CHEAP[1]);
   const taken = new Set(sessions.filter(s => s.date === night).map(s => s.charger));
@@ -1315,7 +1333,7 @@ async function submitBook(ev){
     $('dlg-book').close();
     const when = rec.date === currentNight() ? 'tonight' : nice(parseYmd(rec.date));
     const msgs = ['Booked ' + person(rec.who).name + ' on ' + charger(rec.charger).name + ' ' + (when === 'tonight' ? when : 'for ' + when) + ', ' + rec.start + ' to ' + rec.end + '.'];
-    try { await db.doc('cars/' + rec.who).set({soc: Math.round(soc), updatedAt: new Date().toISOString()}); }
+    try { await db.doc('cars/' + rec.who).set(socRecord(rec.who, soc)); }
     catch (e1) { msgs.push('The battery level did not save. Tap the battery tile to set it.'); }
     if (rec.date === currentNight()){
       try { msgs.push(await autoPark(rec.who, rec.drive)); } catch (e2) { msgs.push('The driveway space did not update. Pick it by hand.'); }
@@ -1537,8 +1555,9 @@ function bookingsCsv(){
 }
 
 /* ---------- notes ---------- */
+function leftText(ms){ const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; }
 function renderNotes(){
-  const cutoff = Date.now() - NOTE_DAYS * 86400e3, all = [];
+  const cutoff = Date.now() - NOTE_HOURS * 3600e3, all = [];
   Object.keys(noteDocs).forEach(uid => {
     const items = noteDocs[uid] || {};
     Object.keys(items).forEach(id => {
@@ -1554,7 +1573,7 @@ function renderNotes(){
     box.append(h('article', {class:'note'},
       h('div', {class:'note-head'},
         h('b', {style:'--who:' + p.color}, h('i'), p.name),
-        h('span', {class:'muted', text: ago(new Date(n.t).toISOString())}),
+        h('span', {class:'muted', text: ago(new Date(n.t).toISOString()) + ', gone in ' + leftText(n.t + NOTE_HOURS * 3600e3 - Date.now())}),
         h('span', {class:'spacer'}),
         (canWrite && (mine || amOwner)) ? h('button', {class:'rm', type:'button', text:'Remove', 'aria-label':'Remove note from ' + p.name,
           onclick: () => removeNote(n)}) : null),
@@ -1566,7 +1585,8 @@ function renderNotes(){
 }
 async function writeNotes(uid, change){
   const cur = noteDocs[uid] || {}, ids = Object.keys(cur).sort((a,b) => Date.parse(cur[b].at) - Date.parse(cur[a].at));
-  const items = {}; ids.slice(0, NOTE_KEEP).forEach(k => { items[k] = cur[k]; });
+  const cutoff = Date.now() - NOTE_HOURS * 3600e3, items = {};
+  ids.filter(k => Date.parse(cur[k].at) > cutoff).slice(0, NOTE_KEEP).forEach(k => { items[k] = cur[k]; });
   change(items);
   await db.doc('notes/' + uid).set({items: items});
 }
@@ -1612,6 +1632,11 @@ async function submitRelease(ev){
   catch (e) { $('rl-err').textContent = saveError(e); }
   $('rl-go').disabled = false;
 }
+/* A battery reading remembers who entered it and what it was before, so the car's owner can be told. */
+function socRecord(pid, v){
+  const old = cars[pid];
+  return {soc: Math.round(v), updatedAt: new Date().toISOString(), by: me || '', prev: old && typeof old.soc === 'number' ? Math.round(old.soc) : null};
+}
 function openWhoAmI(){
   if ($('dlg-me').open) return;
   mePick = null;
@@ -1656,7 +1681,8 @@ async function submitSoc(ev){
   $('soc-save').disabled = true;
   try {
     const wasRequired = socRequired, who = socFor;
-    await db.doc(socFor === 'powerwall' ? 'house/powerwall' : 'cars/' + socFor).set({soc: Math.round(v), updatedAt: new Date().toISOString()});
+    await db.doc(socFor === 'powerwall' ? 'house/powerwall' : 'cars/' + socFor).set(socFor === 'powerwall'
+      ? {soc: Math.round(v), updatedAt: new Date().toISOString(), by: me || ''} : socRecord(socFor, v));
     socRequired = false;
     $('dlg-soc').close();
     if (wasRequired){
