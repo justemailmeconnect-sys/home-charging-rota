@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Home Charging Rota</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: frosted glass panels floating over a warm, softly blurred room.
    One big glass panel per section, more opaque glass tiles inside, dark and white pill
@@ -47,6 +47,11 @@
   --unit-cable:#121212; --unit-cable-hi:#4a4a4a; --unit-led-idle:#f6f1e8; --unit-wall:rgba(40,25,10,.32);
   --display:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
   --body:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
+  /* motion: one ease-out for every UI step, one for things settling into place; nothing bounces or overshoots */
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-enter:cubic-bezier(.22,1,.36,1);
+  /* glass: a bright top edge (rim light) and a soft, deep shadow under each panel and tile */
+  --rim:inset 0 1px 0 rgba(255,255,255,.95); --rim-edge:inset 0 0 0 1px rgba(255,255,255,.35);
+  --lift:0 18px 40px -18px rgba(70,40,30,.35); --lift-tile:0 10px 24px -12px rgba(70,40,30,.35);
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -94,7 +99,7 @@ body:has(dialog[open]),body.menu-open{overflow:hidden}
 
 .glass{background:var(--glass);border:1px solid var(--stroke);border-radius:26px;
   -webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);
-  box-shadow:0 10px 40px rgba(60,40,20,.14), inset 0 1px 0 rgba(255,255,255,.5)}
+  box-shadow:var(--rim),var(--rim-edge),inset 0 -12px 24px -18px rgba(255,255,255,.6),var(--lift)}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px}
 .topbar .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .topbar .orb{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 30% 30%,#7fe3c4,#0f9d77 60%,#0a5c47)}
@@ -118,14 +123,14 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
 .car{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:0;border-radius:20px;
   background:var(--tile);border:1px solid var(--stroke);position:relative;overflow:hidden;min-width:0;
-  box-shadow:0 4px 16px rgba(60,40,20,.08)}
+  box-shadow:var(--rim),var(--lift-tile)}
 .car::before{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--who);
   box-shadow:0 0 0 3px rgba(255,255,255,.7);z-index:3}
 .car.pw::before{display:none}
 .car .face{display:flex;flex-direction:column;gap:6px;padding:14px;position:relative;z-index:1}
 .car .name{font-size:16px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;padding-right:22px}
-.car .soc{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
-.car .soc span{font-size:17px;font-weight:600}
+.car .soc{font-size:42px;font-weight:800;line-height:1.05;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.car .soc span{font-size:18px;font-weight:700;opacity:.7}
 /* Muted grey is too faint over the coloured fill, so secondary lines in a tile use ink and stay smaller instead. */
 .car .muted{color:var(--ink)}
 .state{font-size:12.5px;font-weight:700;align-self:flex-start;background:var(--solid);border-radius:9px;padding:2px 8px;margin-left:-2px}
@@ -139,9 +144,39 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .liquid::after{content:"";position:absolute;left:0;right:0;top:calc(100% - var(--fill));height:2px;background:rgba(255,255,255,.4)}
 .liquid.full::after{display:none}
 
+/* ---------- motion: only where it says something, once, and never under reduced motion ---------- */
+/* 1: each battery fills from empty to its level the first time its tile comes into view (once per opening) */
+@property --fill{syntax:'<percentage>';inherits:true;initial-value:0%}
+@keyframes fill-up{from{--fill:0%}}
+@keyframes arrive{from{transform:translateY(70px);opacity:0}}
+@keyframes booked-ring{from{outline-color:var(--fill-high);outline-offset:0}to{outline-color:transparent;outline-offset:12px}}
+@keyframes tick-draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference){
+  .car.fill-wait .liquid{--fill:0%!important}
+  .car.fill-run .liquid{animation:fill-up 1.1s var(--ease-enter) var(--since,0ms) both}
+  /* 4: a car that has just parked rolls up from the road into its space */
+  .space.arrive .car-art{animation:arrive .7s var(--ease-enter) var(--since,0ms) both}
+  /* 7: everything you can tap sinks a little when pressed (and steps up under a mouse) */
+  :is(.btn,.car,.unit,.space,.icon-btn,.ahead-row){transition:transform .12s var(--ease)}
+  :is(.btn,.car,.unit,.space,.icon-btn,.ahead-row):is(button,a):active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+  @media (hover:hover) and (pointer:fine){ .btn:hover{transform:translateY(-1px);transition-duration:150ms} }
+  /* 8: the charger you just booked: one ring, and a tick that draws itself */
+  .unit.just-booked{outline:3px solid transparent;animation:booked-ring 1.2s var(--ease) var(--since,0ms) both}
+  .unit .tick path{stroke-dasharray:20;stroke-dashoffset:20;animation:tick-draw .45s var(--ease) calc(var(--since,0ms) + 250ms) forwards}
+}
+.unit .tick{position:absolute;top:10px;right:10px;width:30px;height:30px}
+.unit .tick circle{fill:var(--fill-high)}
+.unit .tick path{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+/* B: the countdown to the cheap rate under Charging tonight */
+.countdown{display:flex;flex-direction:column;gap:6px;margin:-4px 0 12px}
+.countdown .line{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:14px}
+.countdown .line b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdown .bar{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
+.countdown .bar i{display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:linear-gradient(90deg,var(--night-low),var(--fill-high))}
+
 /* buttons */
 .nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.btn{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--solid);font-weight:600;font-size:13.5px;min-height:38px}
+.btn{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--solid);font-weight:600;font-size:13.5px;min-height:44px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .btn.danger{color:var(--crit)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -174,7 +209,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 /* tonight: one drawn wall charger per unit */
 .units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .unit{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;border-radius:20px;background:var(--tile);
-  border:1px solid var(--stroke);text-align:center;min-width:0;box-shadow:0 4px 16px rgba(60,40,20,.08)}
+  border:1px solid var(--stroke);text-align:center;min-width:0;box-shadow:var(--rim),var(--lift-tile);position:relative}
 .unit svg{width:104px;height:auto;display:block;overflow:visible}
 .unit-art .led{fill:var(--led)}
 .unit-art .glow{fill:var(--led);opacity:.55}
@@ -404,6 +439,10 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <div class="sec-head">
       <h2 id="h-tonight">Charging tonight</h2>
       <span class="muted small" id="tonight-date"></span>
+    </div>
+    <div class="countdown" id="countdown">
+      <div class="line"><span id="cd-text"></span><b id="cd-time"></b></div>
+      <div class="bar" aria-hidden="true"><i id="cd-bar"></i></div>
     </div>
     <p class="muted small" style="margin:0 0 12px">Tap a free charger to book it for the cheap window, 23:30 to 05:30.</p>
     <div class="units" id="units"></div>
@@ -1006,8 +1045,29 @@ function readingText(c, fallback){
   const old = Date.now() - Date.parse(c.updatedAt) > OLD_READING_HOURS * 3600e3;
   return (old ? 'Old reading, ' : 'Entered ') + ago(c.updatedAt);
 }
+/* 1: a battery waits empty until its tile is on screen, then fills once. Drawn again part way through,
+   it carries on from where it was (--since). No fill-up where the browser cannot animate it smoothly,
+   or when the phone asks for reduced motion: then the level simply shows. */
+const fillSeen = {};   // tile key -> when its fill started
+let fillIO = null;
+const fillMotion = () => !!(window.CSS && CSS.registerProperty) && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startFill(t){
+  const k = t.dataset.fill; if (fillSeen[k] == null) fillSeen[k] = Date.now();
+  t.classList.remove('fill-wait'); t.classList.add('fill-run'); t.style.setProperty('--since', (fillSeen[k] - Date.now()) + 'ms');
+}
+function revealFill(tile, key){
+  if (!tile.querySelector('.liquid') || !fillMotion()) return;
+  tile.dataset.fill = key;
+  const at = fillSeen[key];
+  if (at == null){
+    if (!fillIO) fillIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ fillIO.unobserve(e.target); startFill(e.target); } }),
+      {rootMargin:'0px 0px -12% 0px', threshold:0.5});
+    tile.classList.add('fill-wait'); fillIO.observe(tile);
+  } else if (Date.now() - at < 1100) startFill(tile);
+}
 function renderCars(){
   const box = $('cars'); box.replaceChildren();
+  if (fillIO) fillIO.disconnect();
   const n = nowOff();
   {
     const c = powerwall;
@@ -1045,6 +1105,7 @@ function renderCars(){
     ]);
     box.append(tile);
   });
+  [...box.children].forEach((t, i) => revealFill(t, i === 0 ? 'powerwall' : PEOPLE[i - 1].id));
 }
 /* An original drawing of a compact wall charger: charcoal body, oak front panel, a status light and a
    tethered cable tucked underneath down to its plug. state is 'free', 'booked' or 'live' (charging now):
@@ -1106,12 +1167,38 @@ function unitTile(ds, ch){
       h('span', {class:'muted small', text: planText(s)}));
   });
   if (mineToRelease) lines.push(h('span', {class:'muted small', style:'text-decoration:underline', text:'Tap to release'}));
-  return h(tap ? 'button' : 'div', {class:'unit', type: tap ? 'button' : null,
+  const tile = h(tap ? 'button' : 'div', {class:'unit', type: tap ? 'button' : null,
     'aria-label': ch.name + ', ' + (isTonight ? 'tonight' : nice(parseYmd(ds))) + ', ' +
       (free ? 'free' : 'booked by ' + list.map(s => person(s.who).name).join(' and ')),
     onclick: !tap ? null : free ? () => openBook(null, ds, ch.id, {quick:true}) : mineToRelease ? () => openRelease(list[0]) : () => openBook(list[0])}, ...lines);
+  if (!free) markJustBooked(tile, ds, ch.id);
+  return tile;
+}
+/* B: how long until the cheap rate starts, or how much of it is left. Minutes are counted from midday. */
+function renderCountdown(){
+  const n = nowOff(), a = off(CHEAP[0]), b = off(CHEAP[1]) || 1440, wait = 1440 - (b - a);
+  const hm = m => Math.floor(m / 60) + 'h ' + pad(m % 60) + 'm';
+  let text, time, p;
+  if (n >= a && n < b){ text = 'Cheap rate on until ' + CHEAP[1]; time = hm(b - n) + ' left'; p = (n - a) / (b - a); }
+  else { const gone = n >= b ? n - b : n + (1440 - b), left = (n < a ? a - n : 1440 - n + a);
+         text = 'Cheap rate starts at ' + CHEAP[0]; time = 'in ' + hm(left); p = gone / wait; }
+  $('cd-text').textContent = text; $('cd-time').textContent = time;
+  $('cd-bar').style.setProperty('--p', Math.max(2, Math.min(100, Math.round(p * 100))) + '%');
+}
+/* 8: the charger someone has just booked shows a ring and a tick for two seconds. --since keeps the
+   animation running smoothly when the list is drawn again part way through. */
+let justBooked = null;   // {date, charger, at}
+function markJustBooked(tile, ds, chId){
+  const jb = justBooked; if (!jb || jb.date !== ds || jb.charger !== chId) return;
+  const since = Date.now() - jb.at; if (since > 2000) return;
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), pa = document.createElementNS(NS, 'path');
+  svg.setAttribute('viewBox', '0 0 30 30'); svg.setAttribute('class', 'tick'); svg.setAttribute('aria-hidden', 'true');
+  c.setAttribute('cx', '15'); c.setAttribute('cy', '15'); c.setAttribute('r', '15'); pa.setAttribute('d', 'M8.5 15.5l4.2 4.2 8.8-9');
+  svg.append(c, pa); tile.append(svg);
+  tile.classList.add('just-booked'); tile.style.setProperty('--since', -since + 'ms');
 }
 function renderTonight(){
+  renderCountdown();
   const ds = currentNight(), d = parseYmd(ds);
   $('tonight-date').textContent = nice(d) + ' into ' + nice(addDays(d, 1));
   $('units').replaceChildren(...CHARGERS.map(ch => unitTile(ds, ch)));
@@ -1257,8 +1344,12 @@ function carArt(p){
   if (c.tail === 'square') [-1, 1].forEach(sd => svg.append(el('rect', {x: cx + sd * (tw - 1.7) - 1.1, y: ty - 1.6, width:2.2, height:1.9, rx:.4, fill:'var(--car-tail)'})));
   return svg;
 }
+let lastParked = null;   // person id -> 'drive/slot' as last drawn, so a car that has just parked can roll in
+let parkingLoaded = false;
+const arrivedAt = {};    // person id -> when their car rolled in, so a redraw part way through carries on
 function renderDrive(){
   const box = $('drives'); box.replaceChildren();
+  const parkedNow = {};
   const sum = $('drive-summary'); sum.replaceChildren();
   const now = Date.now(), ds = drives();
   $('layout-note').hidden = !!validDrives(layoutDoc);
@@ -1300,11 +1391,18 @@ function renderDrive(){
         if (tap) info.append(h('span', {class:'muted small', text: amOwner ? 'Tap to park someone' : 'Tap to park'}));
       }
       if (p && moveNotice[p.id]) info.append(h('span', {class:'tag', style:'color:var(--warn)', text:'Moved by ' + moverName(moveNotice[p.id])}));
+      if (p){
+        const k = d.id + '/' + slot; parkedNow[p.id] = k;
+        if (lastParked && lastParked[p.id] !== k) arrivedAt[p.id] = Date.now();
+        const since = Date.now() - (arrivedAt[p.id] || 0);
+        if (since < 700){ attrs.class += ' arrive'; attrs.style += ';--since:' + (-since) + 'ms'; }
+      }
       col.append(h(tap ? 'button' : 'div', attrs, carArt(p), info));
     }
     col.append(h('div', {class:'end', text:'Road'}));
     box.append(col);
   });
+  if (parkingLoaded) lastParked = parkedNow;   // start comparing only once the stored parking has arrived
   const night = currentNight(), nOff = nowOff(), warned = new Set();
   /* someone charging past the time they said they leave */
   sessions.forEach(s => {
@@ -1584,19 +1682,21 @@ async function submitBook(ev){
   rec.updatedAt = new Date().toISOString();
   rec.soc = Math.round(soc);
   $('bk-save').disabled = true;
+  justBooked = {date: rec.date, charger: rec.charger, at: Date.now()};
+  setTimeout(() => { justBooked = null; renderTonight(); renderNights(); }, 2100);
   try {
     if (editing && !editing.uid) await db.collection('sessions').doc(editing.id).set(rec);
     else if (editing){
       const moved = editing.date !== rec.date || editing.charger !== rec.charger;
       if (moved && !(await claimSlot(rec.date, rec.charger, editing.uid, editing.id))){
-        err.textContent = charger(rec.charger).name + ' has just been booked by someone else that night.'; $('bk-save').disabled = false; return; }
+        err.textContent = charger(rec.charger).name + ' has just been booked by someone else that night.'; $('bk-save').disabled = false; justBooked = null; return; }
       await writeItems(editing.uid, items => { items[editing.id] = rec; });
       if (moved) await freeSlot(editing.date, editing.charger, editing.id);
     }
     else {
       const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       if (!(await claimSlot(rec.date, rec.charger, myId, id))){
-        err.textContent = charger(rec.charger).name + ' has just been booked by someone else. Pick the other charger or another night.'; $('bk-save').disabled = false; return; }
+        err.textContent = charger(rec.charger).name + ' has just been booked by someone else. Pick the other charger or another night.'; $('bk-save').disabled = false; justBooked = null; return; }
       await writeItems(myId, items => { items[id] = rec; });
     }
     $('dlg-book').close();
@@ -1608,7 +1708,7 @@ async function submitBook(ev){
       try { msgs.push(await autoPark(rec.who, rec.drive)); } catch (e2) { msgs.push('The driveway space did not update. Pick it by hand.'); }
     }
     note(msgs.filter(Boolean).join(' '));
-  } catch (e) { err.textContent = saveError(e); }
+  } catch (e) { err.textContent = saveError(e); justBooked = null; }
   $('bk-save').disabled = false;
 }
 async function deleteBook(){
@@ -2367,7 +2467,7 @@ async function init(){
       if (person(d.id) && v && typeof v.drive === 'string' && Number.isInteger(v.slot) && v.slot >= 0) next[d.id] = v;
       if (person(d.id) && v && v.movedBy && !v.reviewed) notices[d.id] = v;
     });
-    parkingAll = next; noticesAll = notices; got(snap); render();
+    parkingAll = next; noticesAll = notices; got(snap); render(); parkingLoaded = true;
   }, fail);
   db.doc('house/powerwall').onSnapshot(snap => {
     powerwall = snap.exists ? (snap.data() || null) : null; got(snap); render();
