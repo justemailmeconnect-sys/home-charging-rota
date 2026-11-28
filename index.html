@@ -443,6 +443,16 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     </div>
     <div class="usage-wrap"><table class="usage" id="usage"></table></div>
     <p class="muted small" id="use-note" style="margin:8px 0 0"></p>
+    <div id="tesla-box" hidden>
+      <h3 class="sub">Tesla</h3>
+      <p class="muted small" style="margin:0 0 8px" id="tesla-status"></p>
+      <div class="people" id="tesla-devices"></div>
+      <div class="nav" style="margin-top:8px">
+        <button class="btn primary" type="button" id="tesla-connect">Connect a Tesla account</button>
+        <button class="btn" type="button" id="tesla-now">Read now</button>
+      </div>
+      <p class="err" id="tesla-err" role="alert"></p>
+    </div>
     <h3 class="sub">Backup</h3>
     <p class="muted small" style="margin:0 0 8px">Save a copy of everything: bookings, battery levels, the driveway, names and notes.</p>
     <div class="nav">
@@ -954,6 +964,7 @@ function batteryTile(attrs, soc, parts){
 function readingText(c, fallback){
   if (!(c && typeof c.soc === 'number')) return fallback;
   if (!c.updatedAt) return 'Entered by hand';
+  if (c.source === 'tesla') return 'From Tesla, ' + ago(c.updatedAt) + (c.charging ? ', charging' : '');
   const old = Date.now() - Date.parse(c.updatedAt) > OLD_READING_HOURS * 3600e3;
   return (old ? 'Old reading, ' : 'Entered ') + ago(c.updatedAt);
 }
@@ -1645,6 +1656,7 @@ function openSoc(pid, opts){
 }
 /* ---------- owner panel ---------- */
 let useMonth = 0;          // 0 this month, -1 last month
+let teslaDoc = null;       // house/tesla: connected accounts, devices, which person each is, usage against the monthly limit
 let resetArm = null;       // the member id whose Reset was tapped once
 function renderAdmin(){
   $('sec-admin').hidden = !amOwner; $('go-admin').hidden = !amOwner;
@@ -1665,6 +1677,45 @@ function renderAdmin(){
     box.append(row);
   });
   renderUsage();
+  renderTesla();
+}
+/* Which Tesla device feeds which battery tile. */
+const teslaMap = () => (teslaDoc && teslaDoc.map) || {};
+const teslaFed = pid => Object.values(teslaMap()).includes(pid);
+function renderTesla(){
+  $('tesla-box').hidden = !(amOwner && backendKind === 'firebase');
+  if ($('tesla-box').hidden) return;
+  const d = teslaDoc || {}, u = d.usage || {}, n = Object.keys(d.accounts || {}).length;
+  const mode = u.mode === 'stopped' ? 'Paused until the 1st: the monthly limit is reached.' : u.mode === 'saving' ? 'Saving mode: Powerwall every 2 hours, cars at 21:45 and 06:00.' : 'Normal: Powerwall hourly, cars hourly 7am to 11pm plus 21:45 and 06:00.';
+  $('tesla-status').textContent = !n ? 'Not connected. Connect the Tesla account that has the cars and the Powerwall; sign in on Tesla\'s own page.' :
+    n + ' Tesla account' + (n > 1 ? 's' : '') + ' connected. ' + (d.lastSync ? 'Last read ' + ago(d.lastSync) + '. ' : '') +
+    (typeof u.count === 'number' ? 'This month: ' + u.count + ' of ' + Math.round(u.limit * 0.85) + ' requests allowed (it stops there, so Tesla never charges). ' : '') + mode +
+    (d.lastError ? ' Problem: ' + d.lastError : '');
+  const box = $('tesla-devices'); box.replaceChildren();
+  const devs = d.devices || {}, map = teslaMap();
+  Object.keys(devs).sort().forEach(key => {
+    const v = devs[key], sel = h('select', {'aria-label':'Who uses ' + v.name, id:'tm-' + key});
+    if (v.kind === 'energy'){ sel.append(h('option', {value:'', text:'Not used'}), h('option', {value:'powerwall', text:'Powerwall tile'})); }
+    else { sel.append(h('option', {value:'', text:'Not used'})); PEOPLE.forEach(p => sel.append(h('option', {value:p.id, text:p.name + ' \u00b7 ' + p.car}))); }
+    sel.value = map[key] || '';
+    sel.addEventListener('change', async () => {
+      $('tesla-err').textContent = '';
+      try { await db.doc('house/tesla').update({['map.' + key]: sel.value || null}); }
+      catch (e) { try { await db.doc('house/tesla').set(Object.assign({}, d, {map: Object.assign({}, map, {[key]: sel.value || null})})); } catch (e2) { $('tesla-err').textContent = saveError(e2); } }
+    });
+    box.append(h('div', {class:'person-row'},
+      h('span', {}, h('b', {text: v.name}), ' ', h('span', {class:'muted small', text: v.kind === 'energy' ? 'Powerwall' : 'Tesla ending ' + v.tail})), sel));
+  });
+}
+async function teslaCall(path){
+  $('tesla-err').textContent = '';
+  try {
+    const t = await fbAuth.currentUser.getIdToken();
+    const r = await fetch(path, {method:'POST', headers:{authorization:'Bearer ' + t}});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok){ $('tesla-err').textContent = j.error || 'That did not work. Try again later.'; return null; }
+    return j;
+  } catch (e) { $('tesla-err').textContent = 'That did not work. Check your connection.'; return null; }
 }
 /* Estimated energy per booked night, from the level given and the car's battery size. It counts bookings,
    not metered charging, so it is a fair split rather than an exact bill. */
@@ -1870,6 +1921,7 @@ function welcome(){
   welcomed = true;
   const c = cars[me];
   if (c && typeof c.soc === 'number' && Date.now() - Date.parse(c.updatedAt) < REASK_HOURS * 3600e3) return;   // fresh enough
+  if (teslaFed(me) && c && Date.now() - Date.parse(c.updatedAt) < 24 * 3600e3) return;                           // Tesla keeps it up to date
   if (!$('dlg-book').open && !$('dlg-park').open && !$('dlg-layout').open) openSoc(me, {welcome:true});
 }
 async function submitSoc(ev){
@@ -1921,6 +1973,17 @@ function wire(){
   $('note-form').addEventListener('submit', postNote);
   $('note-add').addEventListener('click', () => openNote(''));
   $('push-on').addEventListener('click', enablePush);
+  $('tesla-connect').addEventListener('click', async () => { const j = await teslaCall('/api/tesla/start'); if (j && j.url) location.href = j.url; });
+  $('tesla-now').addEventListener('click', async () => {
+    $('tesla-now').disabled = true;
+    const j = await teslaCall('/api/tesla/now');
+    if (j) note(j.read && j.read.length ? 'Read from Tesla: ' + j.read.map(x => x === 'powerwall' ? 'Powerwall' : (person(x) || {}).name || x).join(', ') + '.' +
+      (j.skipped && j.skipped.length ? ' Skipped: ' + j.skipped.join(', ') + '.' : '') : 'Nothing to read yet. Match the cars to people first.');
+    setTimeout(() => { $('tesla-now').disabled = false; }, 3000);
+  });
+  const th = location.hash.match(/^#tesla-(\w+)/);
+  if (th){ history.replaceState(null, '', location.pathname);
+    setTimeout(() => note({connected:'Tesla connected. Match each car to its person in the Owner section.', cancelled:'Tesla sign-in was cancelled.', expired:'That Tesla sign-in took too long. Try again.', failed:'Tesla sign-in did not work. Try again.'}[th[1]] || ''), 1500); }
   $('push-test').addEventListener('click', async () => {
     const b = $('push-test'); b.disabled = true; b.textContent = 'Sending…';
     await savePushToken();
@@ -2185,6 +2248,7 @@ async function init(){
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });
     bookingDocs = next; combineSessions(); got(snap); render();
   }, fail);
+  if (backendKind === 'firebase') db.doc('house/tesla').onSnapshot(snap => { teslaDoc = snap.exists ? snap.data() : null; render(); }, () => {});
   db.collection('notes').onSnapshot(snap => {
     const next = {};
     snap.docs.forEach(d => { const v = d.data(); if (v && v.items && typeof v.items === 'object') next[d.id] = v.items; });

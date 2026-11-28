@@ -83,10 +83,20 @@ The same `index.html` also runs as an installable app on its own web address, wi
 - The server signs in to Firebase with `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (Netlify environment variables, Functions scope). The web push key goes in `public/firebase-config.json` as `vapidKey`.
 - `netlify/lib/rota.mts` repeats a few constants from `index.html` (people, chargers, LOW, cheap window, 3pm reset); keep them in step.
 
+## Tesla (standalone app)
+
+Read-only battery levels for the Teslas and the Powerwall through the Tesla Fleet API (EU region).
+
+- `public/.well-known/appspecific/com.tesla.3p.public-key.pem` is the public key Tesla requires on the domain. Its private half was never kept: reading data does not use it.
+- Netlify environment variables (Functions scope): `TESLA_CLIENT_ID`, `TESLA_CLIENT_SECRET`.
+- The owner taps Connect a Tesla account in the Owner section (`/api/tesla/start`, then Tesla's sign-in, then `/api/tesla/callback`). Tokens are kept in Firestore `tesla/{account}`, which no app user can read. `house/tesla` holds the device list, which person each car feeds (`map`), and the month's usage.
+- `netlify/functions/tesla-poll.mts` runs every 15 minutes and reads only what is due. Sleeping cars are never woken.
+- **Never charged:** every Fleet API request goes through `teslaFetch()`, which counts it in `teslaUsage/{YYYY-MM}` and refuses past 85% of `MONTHLY_BUDGET` (3000). From 60% it slows to saving mode. Change the budget in `netlify/lib/tesla.mts` once Tesla's dashboard shows the real cost per request.
+- Cars fed by Tesla skip the opening charge question while their reading is under a day old; tiles say "From Tesla".
+
 ## Not built yet
 
-- Live battery levels. Tesla (Fleet API) and Skoda (official API) are the straightforward ones; the Porsches and the Mini need more work or stay manual.
-- Live Powerwall level.
+- Live battery levels for the Skoda (official API); the Porsches and the Mini need more work or stay manual.
 - Running outside Claude. That needs hosting plus a database to replace the artifact's built-in one.
 
 ## Access rules
