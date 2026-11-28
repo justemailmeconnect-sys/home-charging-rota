@@ -2,7 +2,7 @@
    The caller proves who they are with their Firebase sign-in token, and every message is checked against
    the database before it is sent, so the app cannot be used to send made-up alerts. */
 import type { Config } from "@netlify/functions"
-import { app, db, personOfUid, ownerUids, tokensForPerson, tokensExceptUid, push, PEOPLE, activeParking, blockedMap, names } from "../lib/rota.mts"
+import { app, db, personOfUid, ownerUids, tokensForPerson, tokensForUids, tokensExceptUid, push, PEOPLE, activeParking, blockedMap, names } from "../lib/rota.mts"
 
 const recent = (iso: unknown, ms = 3 * 60e3) => typeof iso === "string" && Date.now() - Date.parse(iso) < ms
 
@@ -51,6 +51,9 @@ export default async (req: Request) => {
       sent += await push(await tokensForPerson(pid), "You are blocked in",
         names(b.by) + (b.by.length > 1 ? " are" : " is") + " between you and the road. You leave at " + b.leave + ". Sort out a swap.", "blocked")
     }
+  } else if (type === "test") {
+    /* Anyone can send a test alert to their own phone. */
+    sent = await push(await tokensForUids([uid]), "Test alert", "Alerts are working on this phone, " + PEOPLE[me] + ".", "test")
   } else {
     return new Response("Unknown or invalid notification", { status: 400 })
   }
