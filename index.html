@@ -1977,12 +1977,34 @@ async function connectFirebase(){
       $('dlg-join').showModal(); $('jn-code').focus();
     });
   }
-  let owners = [];
-  try { const o = await fs.doc('config/owner').get(); owners = (o.exists && o.data().uids) || []; } catch (e) {}
-  const user = { id: async () => uid, isOwner: async () => owners.includes(uid), can: async () => true };
+  /* The owner list lives in config/owner {uids: [...]}. It is watched live, so adding a phone in the console
+     takes effect without reopening; a text field or stray spaces are tolerated, and the menu says what it found. */
+  let ownerState = {found: false, list: [], hasField: false, error: ''};
+  const parseOwners = d => {
+    const v = d && (d.uids !== undefined ? d.uids : d.uid !== undefined ? d.uid : undefined);
+    const raw = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,]+/) : [];
+    return {hasField: v !== undefined, list: raw.map(x => String(x).trim()).filter(Boolean)};
+  };
+  const showRole = () => {
+    const mine = ownerState.list.includes(uid);
+    $('device-role').textContent = ownerState.error ? 'Could not check the owner list: ' + ownerState.error :
+      mine ? 'This phone is the owner.' :
+      !ownerState.found ? 'No owner set yet: there is no document "owner" in the "config" collection.' :
+      !ownerState.hasField ? 'config/owner has no field called "uids".' :
+      'This phone is not in the owner list. config/owner has ' + ownerState.list.length + ' ID' + (ownerState.list.length === 1 ? '' : 's') + ', none matching this one.';
+  };
+  try { const o = await fs.doc('config/owner').get(); const r = parseOwners(o.exists ? o.data() : null); ownerState = {found: o.exists, list: r.list, hasField: r.hasField, error: ''}; }
+  catch (e) { ownerState.error = (e && e.code) || 'unknown'; }
+  fs.doc('config/owner').onSnapshot(o => {
+    const r = parseOwners(o.exists ? o.data() : null), was = amOwner;
+    ownerState = {found: o.exists, list: r.list, hasField: r.hasField, error: ''};
+    amOwner = ownerState.list.includes(uid); showRole();
+    if (was !== amOwner && db) render();
+  }, e => { ownerState.error = (e && e.code) || 'unknown'; showRole(); });
+  const user = { id: async () => uid, isOwner: async () => ownerState.list.includes(uid), can: async () => true };
   /* Show this phone's ID in the menu so the owner can be set up in the Firebase console. */
   $('device').hidden = false; $('device-id').textContent = uid;
-  $('device-role').textContent = owners.includes(uid) ? 'This phone is the owner.' : owners.length ? '' : 'No owner set yet. Put this ID in config/owner to make this phone the owner.';
+  showRole();
   $('device-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(uid); $('device-copy').textContent = 'Copied'; }
     catch (e) { const r = document.createRange(); r.selectNodeContents($('device-id')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('device-copy').textContent = 'Selected, now copy'; }
