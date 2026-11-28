@@ -1,2 +1,3 @@
 # copied from the root index.html at build time
 public/index.html
+.netlify
