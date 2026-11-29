@@ -452,9 +452,14 @@ input[type=range]{width:100%;accent-color:var(--ink)}
     <linearGradient id="u-black-side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--black-lo)"/><stop offset="1" style="stop-color:var(--black-lo);stop-opacity:.7"/></linearGradient>
     <linearGradient id="u-walnut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--walnut-hi)"/><stop offset="1" style="stop-color:var(--walnut-lo)"/></linearGradient>
     <linearGradient id="u-carbon-tone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--carbon-hi)"/><stop offset="1" style="stop-color:var(--carbon-lo)"/></linearGradient>
-    <pattern id="u-carbon" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="8" height="8" style="fill:var(--carbon-a)"/><rect width="4" height="4" style="fill:var(--carbon-b)"/><rect x="4" y="4" width="4" height="4" style="fill:var(--carbon-b)"/>
-      <rect width="4" height="1" style="fill:var(--carbon-c)" opacity=".6"/><rect x="4" y="4" width="4" height="1" style="fill:var(--carbon-c)" opacity=".6"/>
+    <!-- carbon fibre: a fine 2x2 twill, each strand shaded across its width, at 45 degrees -->
+    <linearGradient id="u-cf-v" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--carbon-lo)"/><stop offset=".5" style="stop-color:var(--carbon-c)"/><stop offset="1" style="stop-color:var(--carbon-lo)"/></linearGradient>
+    <linearGradient id="u-cf-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--carbon-lo)"/><stop offset=".5" style="stop-color:var(--carbon-b)"/><stop offset="1" style="stop-color:var(--carbon-lo)"/></linearGradient>
+    <linearGradient id="u-carbon-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset=".15" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity=".13"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="u-black-sides" x1="0" y1="0" x2="1" y2="0"><stop offset=".05" stop-color="#fff" stop-opacity=".1"/><stop offset=".13" stop-color="#fff" stop-opacity="0"/><stop offset=".84" stop-color="#fff" stop-opacity="0"/><stop offset=".92" stop-color="#fff" stop-opacity=".09"/><stop offset=".97" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <pattern id="u-carbon" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="2" height="2" fill="url(#u-cf-v)"/><rect x="2" width="2" height="2" fill="url(#u-cf-h)"/>
+      <rect y="2" width="2" height="2" fill="url(#u-cf-h)"/><rect x="2" y="2" width="2" height="2" fill="url(#u-cf-v)"/>
     </pattern>
     <filter id="u-grain" x="0" y="0" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency="0.22 0.009" numOctaves="3" seed="9" result="n"/>
@@ -1247,10 +1252,10 @@ function unitArt(state, color, finish, car){
      wordmark pressed in low on the left, the body colour wrapping round both sides, a black underside where the
      cable comes out, and the dark backplate just showing behind. */
   const BODY = 'M64 14 H136 Q162 14 162 40 V206 Q162 220 148 220 H52 Q38 220 38 206 V40 Q38 14 64 14 Z';
-  const groove = (x, y1, y2) => [el('line', {x1:x, y1:y1, x2:x, y2:y2, stroke: carbon ? 'rgba(0,0,0,.7)' : 'rgba(40,18,6,.55)', 'stroke-width':'1.3', 'stroke-linecap':'round'}),
-    el('line', {x1:x + 1, y1:y1, x2:x + 1, y2:y2, stroke:'rgba(255,255,255,' + (carbon ? '.14' : '.22') + ')', 'stroke-width':'.6', 'stroke-linecap':'round'})];
-  const word = (dx, dy, fill) => el('text', {x: 61 + dx, y: 172 + dy, 'font-family':'Manrope, Helvetica, Arial, sans-serif', 'font-size':'6.4', 'font-weight':'700',
-    'letter-spacing':'1.9', fill}, 'ANDERSEN');
+  const groove = (x, y1, y2) => [el('line', {x1:x, y1:y1, x2:x, y2:y2, stroke: carbon ? 'rgba(0,0,0,.85)' : 'rgba(40,18,6,.55)', 'stroke-width':'1.3', 'stroke-linecap':'round'}),
+    el('line', {x1:x + 1, y1:y1, x2:x + 1, y2:y2, stroke:'rgba(255,255,255,' + (carbon ? '.42' : '.22') + ')', 'stroke-width': carbon ? '.7' : '.6', 'stroke-linecap':'round'})];   // on black the cut catches the light
+  const word = (dx, dy, fill) => el('text', {x: 61 + dx, y: 172 + dy, 'font-family':'Manrope, Helvetica, Arial, sans-serif', 'font-size':'6.4', 'font-weight': carbon ? '600' : '700',
+    'letter-spacing': carbon ? '2.4' : '1.9', fill}, 'ANDERSEN');
   svg.append(
     el('path', {d:BODY, transform:'translate(9 13)', fill:'var(--unit-wall)', filter:'url(#u-soft)'}),                     // shadow on the wall
     el('path', {d:BODY, transform:'translate(4 3)', fill:'var(--black-lo)'}),                                              // the backplate behind
@@ -1259,16 +1264,21 @@ function unitArt(state, color, finish, car){
       el('rect', {x:'56', y:'10', width:'78', height:'178', fill: carbon ? 'url(#u-carbon-tone)' : 'url(#u-walnut)'}),     // the facia band
       carbon ? el('rect', {x:'56', y:'10', width:'78', height:'178', fill:'url(#u-carbon)'})
              : el('rect', {x:'56', y:'10', width:'78', height:'178', filter:'url(#u-grain)', opacity:'.9'}),
+      carbon ? el('rect', {x:'56', y:'10', width:'78', height:'178', fill:'url(#u-carbon-sheen)'}) : '',               // the sheen across carbon fibre
       el('rect', {x:'56', y:'10', width:'78', height:'178', fill:'url(#u-vig)'}),
       el('line', {x1:'56.4', y1:'10', x2:'56.4', y2:'186', stroke:'rgba(0,0,0,.28)', 'stroke-width':'.9'}),                // the facia's edges, set just proud
       el('line', {x1:'133.6', y1:'10', x2:'133.6', y2:'186', stroke:'rgba(0,0,0,.32)', 'stroke-width':'.9'}),
-      el('line', {x1:'134.6', y1:'10', x2:'134.6', y2:'186', stroke:'rgba(255,255,255,.3)', 'stroke-width':'.7'}),
+      el('line', {x1:'134.6', y1:'10', x2:'134.6', y2:'186', stroke:'rgba(255,255,255,' + (carbon ? '.34' : '.3') + ')', 'stroke-width':'.7'}),
+      carbon ? el('line', {x1:'55.6', y1:'10', x2:'55.6', y2:'186', stroke:'rgba(255,255,255,.2)', 'stroke-width':'.6'}) : '',
       ...groove(113, 16, 128), ...groove(118, 16, 113), ...groove(124.5, 66, 150),                                       // the three grooves
-      word(.5, .6, carbon ? 'rgba(0,0,0,.55)' : 'rgba(255,240,220,.25)'), word(0, 0, carbon ? 'rgba(255,255,255,.34)' : 'rgba(40,18,6,.5)'),   // pressed-in wordmark
-      el('rect', {x:'30', y:'10', width:'140', height:'214', fill:'url(#u-curve)'}),                                       // the sides curving away
-      el('path', {d:'M141 22 Q150 30 151 60 V186', fill:'none', stroke:'rgba(255,255,255,' + (carbon ? '.16' : '.5') + ')', 'stroke-width':'5', 'stroke-linecap':'round', filter:'url(#u-led-blur)'}),   // gloss on the body
-      el('path', {d:'M38 187 Q100 181 162 187 V194 Q100 188 38 194 Z', fill:'rgba(255,255,255,' + (carbon ? '.1' : '.32') + ')'}),   // the sloped lip above the underside
-      el('path', {d:'M46 194 Q100 188 154 194 V213 Q154 219 148 219 H52 Q46 219 46 213 Z', fill:'var(--black)'}),          // the black underside, framed by the body
+      word(.5, .6, carbon ? 'rgba(0,0,0,.6)' : 'rgba(255,240,220,.25)'), word(0, 0, carbon ? 'rgba(236,238,242,.62)' : 'rgba(40,18,6,.5)'),   // pressed-in wordmark
+      el('rect', {x:'30', y:'10', width:'140', height:'214', fill: carbon ? 'url(#u-black-sides)' : 'url(#u-curve)'}),     // the sides curving away (on black, catching the light)
+      el('path', {d:'M141 22 Q150 30 151 60 V186', fill:'none', stroke:'rgba(255,255,255,' + (carbon ? '.26' : '.5') + ')', 'stroke-width':'5', 'stroke-linecap':'round', filter:'url(#u-led-blur)'}),   // gloss on the body
+      carbon ? el('path', {d:'M46 30 Q41 40 41 70 V180', fill:'none', stroke:'rgba(255,255,255,.16)', 'stroke-width':'3', 'stroke-linecap':'round', filter:'url(#u-led-blur)'}) : '',
+      el('path', {d:'M38 187 Q100 181 162 187 V194 Q100 188 38 194 Z', fill:'rgba(255,255,255,' + (carbon ? '.09' : '.32') + ')'}),   // the sloped lip above the underside
+      carbon ? el('path', {d:'M38 187.4 Q100 181.4 162 187.4', fill:'none', stroke:'rgba(255,255,255,.38)', 'stroke-width':'.8'}) : '',   // its edge catching the light
+      el('path', {d:'M46 194 Q100 188 154 194 V213 Q154 219 148 219 H52 Q46 219 46 213 Z', fill: carbon ? 'var(--black-lo)' : 'var(--black)',
+        stroke: carbon ? 'rgba(255,255,255,.14)' : 'none', 'stroke-width':'.8'}),                                            // the black underside, framed by the body
       el('path', {d:'M46 194 Q100 188 154 194', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'.8'}),
       el('circle', {cx:'53', cy:'201', r:'1.5', fill:'#050506'}), el('circle', {cx:'53', cy:'208', r:'1.5', fill:'#050506'}),
       el('ellipse', {cx:'100', cy:'210', rx:'17', ry:'6.5', fill:'#050506'})),                                            // where the cable comes out
