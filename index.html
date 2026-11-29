@@ -281,7 +281,7 @@ section.glass{padding:16px;scroll-margin-top:12px}
 .units.compact .unit svg{width:66px}
 .units.compact .uname{font-size:15px}
 .unit .uname{font-weight:700;font-size:16px}
-.unit .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.unit .who{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:14.5px;line-height:1.2;text-align:left;max-width:100%}
 
 .unit .cta{font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:6px 14px}
 .unit .cta.quiet{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -363,9 +363,10 @@ section.glass{padding:16px;scroll-margin-top:12px}
   background:var(--tile);border:1px solid var(--stroke);text-align:left;width:100%}
 .ahead-row .who{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
 /* a car brand badge next to a person's name: the maker's mark on a small white disc */
-.badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--badge-bg);flex:none;
+.badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;border-radius:50%;background:var(--badge-bg);flex:0 0 auto;vertical-align:middle;overflow:hidden;
   box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.18)}
-.badge svg{width:14px;height:14px;display:block;fill:currentColor}
+.badge svg{width:14px;height:14px;max-width:none;display:block;fill:currentColor;flex:none}
+.nm{min-width:0;overflow-wrap:anywhere}   /* a name next to a badge: its own box, so it wraps beside the badge rather than under or over it */
 .badge.tesla{color:var(--brand-tesla)} .badge.skoda{color:var(--brand-skoda)} .badge.mini{color:var(--brand-mini)}
 .badge.mini svg{width:17px;height:17px}
 .badge.porsche{color:var(--brand-porsche)} .badge.porsche svg{width:16px;height:16px}   /* the crest in its gold, red and black */
@@ -1117,7 +1118,9 @@ const BRAND = {model3:'tesla', enyaq:'skoda', 'enyaq-coupe':'skoda', mini:'mini'
 function badge(p){
   const b = BRAND[p && p.model]; if (!b) return null;
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), use = document.createElementNS(NS, 'use');
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#b-' + b); svg.append(use);
+  const size = b === 'mini' ? 17 : b === 'porsche' ? 16 : 14;   // also set on the element, so no browser ever draws it at its default size
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', size); svg.setAttribute('height', size); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#b-' + b); svg.append(use);
   /* Tesla badges take the car's own paint (Asif blue, Zainab red, Raza black); other makers keep their brand colour. */
   return h('span', {class:'badge ' + b, style: b === 'tesla' && p.paint ? 'color:' + p.paint : null}, svg);
 }
@@ -1216,7 +1219,7 @@ function renderCars(){
     const tile = batteryTile({class:'car', type: canWrite ? 'button' : null, style:'--who:' + p.color,
         'aria-label': p.name + ', ' + p.car + ', ' + (known ? soc + ' percent' : 'level not set'),
         onclick: canWrite ? () => openSoc(p.id) : null}, soc, () => [
-      h('span', {class:'name'}, badge(p), p.name),
+      h('span', {class:'name'}, badge(p), h('span', {class:'nm', text:p.name})),
       h('span', {class:'muted small', text: p.car + (p.kw ? ' \u00b7 ' + p.kw + ' kW' : '')}),
       known ? h('span', {class:'soc'}, String(soc), h('span', {text:'%'})) : h('span', {class:'soc muted', text:'–'}),
       h('span', {class:'state ' + cls, text:state}),
@@ -1239,8 +1242,9 @@ function unitArt(state, color, finish, car){
   const el = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
   const led = state === 'live' ? 'var(--emerald)' : state === 'waiting' ? 'var(--unit-led-wait)' : state === 'booked' ? (color || 'var(--ink)') : 'var(--unit-led-idle)';
   const dark = finish === 'black' || finish === 'carbon', body = dark ? 'black' : 'stone';
-  const svg = el('svg', {viewBox:'0 0 200 310', class:'unit-art ' + state, style:'--led:' + led, 'aria-hidden':'true'});
-  const cable = car ? 'M100 210 C97 262 116 294 136 285 C141 282 145 276 146.5 270' : 'M100 210 C100 236 132 232 132 254 C132 270 110 266 96 260';
+  const svg = el('svg', {viewBox:'0 0 200 340', class:'unit-art ' + state, style:'--led:' + led, 'aria-hidden':'true'});
+  /* plugged in, the cable drops from the underside and curves up into the car's port, which sits clear of the charger (see carPort) */
+  const cable = car ? 'M100 213 C96 280 118 322 142.1 309.8 C146.4 307.2 149.8 302 151.1 296.9' : 'M100 210 C100 236 132 232 132 254 C132 270 110 266 96 260';
   /* Andersen Quartz, front on: a tall soft-cornered box (172 x 286 mm, about 0.6 wide for every 1 tall) in the body
      colour, a facia band down the front (walnut or gloss black) with three grooves near its right edge and the ANDERSEN
      wordmark pressed in low on the left, the body colour wrapping round both sides, a black underside where the
@@ -1285,7 +1289,7 @@ function unitArt(state, color, finish, car){
     el('rect', {x:'88', y:'205', width:'24', height:'9', rx:'4', fill:'var(--unit-cable)'}),                               // cable gland
     ...(car ? [carPort(el, car)] : []),
     el('path', {d:cable, fill:'none', stroke:'url(#u-cable)', 'stroke-width':'10', 'stroke-linecap':'round'}),          // cable
-    car ? el('path', {d:'M101 212 C99 254 112 284 130 288', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'})
+    car ? el('path', {d:'M101 215 C98 270 114 312 134 312', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'})
         : el('path', {d:'M101 212 C101 236 129 233 129 254', fill:'none', stroke:'rgba(255,255,255,.18)', 'stroke-width':'2', 'stroke-linecap':'round'}),
     /* charging: a green light runs down the black cable to the plug, again and again */
     el('path', {d:cable, class:'flow soft', pathLength:'100', filter:'url(#u-led-blur)'}),
@@ -1320,7 +1324,8 @@ function carPort(el, car){
     el('circle', {cx: sc.wheel[0], cy: sc.wheel[1], r:'4', fill:'#8a8e95'})] : [];
   const small = {transform:'translate(151 258) scale(' + PORT_SCALE + ') translate(-151 -258)'};                      // ports at their true size against the car
   const car_ = el('g', flip ? {transform:'translate(302 0) scale(-1 1)'} : {}, ...sc.under, ...wheel, ...sc.over, el('g', small, ...(sc.port || [])));
-  return el('g', {},
+  /* drawn around 151,262 and then shrunk a little and moved down and right, so the round window sits clear of the charger */
+  return el('g', {transform:'matrix(.86 0 0 .86 25.14 64.68)'},
     el('circle', {cx:'151', cy:'262', r:'50', fill:paint, opacity:'.22', filter:'url(#u-car-halo)'}),                   // a very soft glow around the car
     el('g', {'clip-path':'url(#u-car-window)'},
       car_,
@@ -1453,7 +1458,7 @@ function unitTile(ds, ch){
   if (free) lines.push(bookable ? h('span', {class: isTonight ? 'cta' : 'cta quiet', text: isTonight ? 'Book tonight' : 'Book this night'}) : h('span', {class:'muted small', text: inReach ? 'Free' : 'Opens ' + MAX_AHEAD_DAYS + ' nights ahead'}));
   list.forEach(s => {
     const p = person(s.who);
-    lines.push(h('span', {class:'who', style:'--who:' + p.color}, badge(p), p.name),
+    lines.push(h('span', {class:'who', style:'--who:' + p.color}, badge(p), h('span', {class:'nm', text:p.name})),
       h('span', {class:'small', text: (live === s ? 'Charging now, until ' + s.end : s.start + ' to ' + s.end)}),
       h('span', {class:'muted small', text: planText(s)}));
   });
@@ -1513,7 +1518,7 @@ function renderAhead(){
     box.append(h(tap ? 'button' : 'div', {class:'ahead-row', type: tap ? 'button' : null, style:'--who:' + p.color,
         'aria-label': p.name + ', ' + charger(s.charger).name + (rel ? ', tap to release' : ''),
         onclick: !tap ? null : rel ? () => openRelease(s) : () => openBook(s)},
-      h('span', {class:'who'}, badge(p), p.name),
+      h('span', {class:'who'}, badge(p), h('span', {class:'nm', text:p.name})),
       h('span', {class:'where', text: charger(s.charger).name + (driveName(s.drive) ? ' \u00b7 ' + driveName(s.drive) : '')})));
   });
 }
@@ -1894,7 +1899,7 @@ function renderSuggest(){
   list.slice(0, free.length + 1).forEach((x, i) => {
     const p = person(x.id), first = i < free.length, canBook = first && canWrite && myId && (amOwner || x.id === me);
     ol.append(h('li', {class: first ? '' : 'next'},
-      h('span', {class:'who', style:'--who:' + p.color}, badge(p), p.name),
+      h('span', {class:'who', style:'--who:' + p.color}, badge(p), h('span', {class:'nm', text:p.name})),
       h('span', {class:'why', text: needWhy(x)}),
       canBook ? h('button', {class:'btn primary act', type:'button', text: x.id === me ? 'Book me' : 'Book ' + p.name,
           onclick: () => openBook(null, night, free[0].id, {quick:true, who:x.id})})
@@ -2660,7 +2665,7 @@ function renderAdmin(){
   PEOPLE.forEach(p => {
     const uids = Object.keys(members).filter(u => members[u] === p.id);
     const row = h('div', {class:'person-row'},
-      h('span', {}, h('b', {style:'--who:' + p.color}, badge(p), p.name), ' ',
+      h('span', {}, h('b', {style:'--who:' + p.color}, badge(p), h('span', {class:'nm', text:p.name})), ' ',
         h('span', {class:'muted small', text: uids.length ? (uids.length > 1 ? 'Picked by ' + uids.length + ' accounts' : 'Picked') + (uids[0] === myId ? ' (you)' : '') : 'Not picked yet'})),
       uids.length ? h('button', {class:'btn danger', type:'button', text: resetArm === p.id ? 'Tap again to reset' : 'Reset',
         onclick: async () => {
@@ -2825,7 +2830,7 @@ function renderNotes(){
   all.slice(0, NOTE_SHOW).forEach(n => {
     const p = person(n.person), mine = n.uid === myId;
     box.append(h('article', {class:'postit note'},
-      h('span', {class:'who', style:'--who:' + p.color}, badge(p), p.name),
+      h('span', {class:'who', style:'--who:' + p.color}, badge(p), h('span', {class:'nm', text:p.name})),
       h('span', {class:'note-text', text:n.text, title:n.text}),
       h('span', {class:'note-foot'},
         h('span', {text: ago(new Date(n.t).toISOString()), title:'Gone in ' + leftText(n.t + NOTE_HOURS * 3600e3 - Date.now())}),
@@ -2904,7 +2909,7 @@ function openWhoAmI(){
         $('me-confirm').textContent = 'You will always be ' + p.name + ' (' + p.car + ') on this account.';
         $('me-save').disabled = false;
       }, 'data-p': p.id},
-    h('b', {}, badge(p), p.name), h('span', {text: taken.has(p.id) ? 'Already taken' : p.car}))));
+    h('b', {}, badge(p), h('span', {class:'nm', text:p.name})), h('span', {text: taken.has(p.id) ? 'Already taken' : p.car}))));
   $('me-confirm').textContent = ''; $('me-err').textContent = ''; $('me-save').disabled = true;
   $('dlg-me').showModal();
 }
